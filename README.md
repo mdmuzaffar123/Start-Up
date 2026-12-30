@@ -5,7 +5,7 @@ An India-first home-services marketplace: book cleaning, plumbing, AC repair, sa
 | Folder | What it is | Docs |
 | --- | --- | --- |
 | [`fixora-app/`](fixora-app/) | Customer + partner mobile app (Expo, React Native, TypeScript) | [App README](fixora-app/README.md) |
-| [`fixora-backend/`](fixora-backend/) | API: OTP login and service catalog (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
+| [`fixora-backend/`](fixora-backend/) | API: OTP login, service catalog and bookings (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
 
 ## Run both locally
 

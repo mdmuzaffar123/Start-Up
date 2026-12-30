@@ -2,28 +2,82 @@ import React, { useRef, useEffect, useState } from 'react';
 import { View, Pressable, ScrollView, Animated, Easing, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { color as C, radius, space } from '@/theme/tokens';
-import { Text, Row, Avatar } from '@/components/ui';
+import { Text, Row, Avatar, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { activeBooking, bookingTitle, useBooking } from '@/store/booking';
+import type { Booking, BookingStatus } from '@/lib/bookings';
+import { formatMoment, formatSlot } from '@/lib/slots';
+import { notify } from '@/lib/dialog';
 
-const steps = [
-  { title: 'Booking confirmed', time: 'Today, 10:42 AM', state: 'done' },
-  { title: 'Rohit assigned to your job', time: 'Today, 10:58 AM', state: 'done' },
-  { title: 'On the way to your address', time: '2.4 km away · 12 min', state: 'live' },
-  { title: 'Service started', time: 'Pending start OTP', state: 'todo' },
-];
+const FLOW: BookingStatus[] = ['confirmed', 'assigned', 'on_the_way', 'in_progress', 'completed'];
+
+const HEADLINE: Record<BookingStatus, string> = {
+  confirmed: 'Finding your professional',
+  assigned: 'Your professional is assigned',
+  on_the_way: 'On the way to you',
+  in_progress: 'Work in progress',
+  completed: 'Job complete',
+  cancelled: 'Booking cancelled',
+};
+
+function trackSteps(b: Booking) {
+  const title: Partial<Record<BookingStatus, string>> = {
+    confirmed: 'Booking confirmed',
+    assigned: b.proName ? `${b.proName} assigned to your job` : 'Professional assigned',
+    on_the_way: 'On the way to your address',
+    in_progress: 'Service started',
+    completed: 'Service completed',
+  };
+  const now = FLOW.indexOf(b.status);
+  const moving = b.status === 'on_the_way' || b.status === 'in_progress';
+  return FLOW.map((s, i) => ({
+    title: title[s]!,
+    time: b.history[s] ? formatMoment(b.history[s]!) : s === 'in_progress' ? 'Pending start code' : 'Pending',
+    state: i === now && moving ? 'live' : i <= now ? 'done' : 'todo',
+  }));
+}
+
+const REFRESH_MS = 10000;
 
 const pillShadow = { shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 4 } as const;
 
 export default function Track() {
+  const { code } = useLocalSearchParams<{ code?: string }>();
+  const bookings = useBooking((s) => s.bookings);
+  const error = useBooking((s) => s.error);
+  const booking = code ? bookings?.find((b) => b.code === code) : activeBooking(bookings);
+
+  useEffect(() => {
+    const { refresh } = useBooking.getState();
+    refresh();
+    const id = setInterval(refresh, REFRESH_MS);
+    return () => clearInterval(id);
+  }, []);
+
+  if (!booking) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.ground, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}>
+        <Text variant="body" center color={C.muted}>{bookings ? 'There is no booking to track.' : error ?? 'Loading your booking…'}</Text>
+        <Button title="My bookings" onPress={() => router.replace('/(tabs)/bookings')} />
+      </SafeAreaView>
+    );
+  }
+  return <TrackBooking booking={booking} />;
+}
+
+function TrackBooking({ booking }: { booking: Booking }) {
+  const steps = trackSteps(booking);
+  const pro = booking.proName;
+  const beforeStart = ['confirmed', 'assigned', 'on_the_way'].includes(booking.status);
   const { width: W, height: WH } = Dimensions.get('window');
   const [expanded, setExpanded] = useState(false);
   // Map stays compact; the user can maximise it with the button on the map.
   const MAP_H = expanded ? Math.round(WH * 0.62) : 210;
   // The rider only drives while the job is actually in transit ("on the way").
-  const riding = steps.some((s) => s.state === 'live');
+  const riding = booking.status === 'on_the_way';
   const pts = [
     { x: W * 0.14, y: MAP_H * 0.92 },
     { x: W * 0.14, y: MAP_H * 0.52 },
@@ -64,7 +118,7 @@ export default function Track() {
           </View>
 
           {/* Worker riding in — animates only while the job is on the way */}
-          <Rider pts={pts} riding={riding} />
+          {(riding || booking.status === 'in_progress') && <Rider pts={pts} riding={riding} />}
 
           <Pressable accessibilityLabel="Go back" onPress={() => router.replace('/(tabs)')} style={{ position: 'absolute', top: 16, left: 18, width: 40, height: 40, borderRadius: radius.pill, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', ...pillShadow }}>
             <Icon name="back" size={18} />
@@ -91,20 +145,16 @@ export default function Track() {
           showsVerticalScrollIndicator={false}
         >
           <Row style={{ gap: 10, marginBottom: 14 }}>
-            <View style={{ width: 9, height: 9, borderRadius: radius.pill, backgroundColor: C.success }} />
-            <Text variant="h2">Arriving in 12 min</Text>
+            <View style={{ width: 9, height: 9, borderRadius: radius.pill, backgroundColor: booking.status === 'cancelled' ? C.danger : C.success }} />
+            <Text variant="h2">{HEADLINE[booking.status]}</Text>
           </Row>
 
           <Row style={{ gap: 13, paddingBottom: 16, borderBottomWidth: 1, borderColor: C.hairline }}>
-            <Avatar initials="RK" size={52} bg={C.brandSoft} fg={C.brandDark} />
+            <Avatar initials={pro ? pro.split(' ').map((w) => w[0]).join('').slice(0, 2) : '?'} size={52} bg={C.brandSoft} fg={C.brandDark} />
             <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong" style={{ fontSize: 15 }}>Rohit Kumar</Text>
-              <Row style={{ gap: 6, marginTop: 3 }}>
-                <Icon name="star" size={12} color={C.warn} filled />
-                <Text variant="small" style={{ fontFamily: 'Inter_600SemiBold' }}>4.91</Text>
-                <Text variant="small" color={C.faint}>· 1,842 jobs · 6 yrs</Text>
-              </Row>
-              <Text variant="caption" color={C.brandDark} style={{ fontFamily: 'Inter_600SemiBold', marginTop: 3 }}>Police verified · Deep-clean certified</Text>
+              <Text variant="bodyStrong" style={{ fontSize: 15 }}>{pro ?? 'Not assigned yet'}</Text>
+              <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{bookingTitle(booking)}</Text>
+              <Text variant="caption" color={C.brandDark} style={{ fontFamily: 'Inter_600SemiBold', marginTop: 3 }}>{formatSlot(booking)} · {booking.code}</Text>
             </View>
           </Row>
 
@@ -122,13 +172,13 @@ export default function Track() {
               <Icon name="sparkle" size={19} color={C.surface} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text variant="smallStrong">Can't reach Rohit?</Text>
-              <Text variant="caption" color="#7A4A20" style={{ marginTop: 2 }}>Chat with our AI assistant — we'll ping him or reassign a nearby pro.</Text>
+              <Text variant="smallStrong">{pro ? `Can't reach ${pro.split(' ')[0]}?` : 'Need help with this booking?'}</Text>
+              <Text variant="caption" color="#7A4A20" style={{ marginTop: 2 }}>Chat with our AI assistant.</Text>
             </View>
             <Icon name="chevron" size={16} color={C.accentInk} />
           </Pressable>
 
-          {steps.map((s, i) => (
+          {booking.status !== 'cancelled' && steps.map((s, i) => (
             <Row key={s.title} style={{ gap: 13, alignItems: 'flex-start' }}>
               <View style={{ alignItems: 'center' }}>
                 <View style={{ width: 13, height: 13, borderRadius: radius.pill, backgroundColor: s.state === 'live' ? C.surface : s.state === 'done' ? C.brand : C.border, borderWidth: s.state === 'live' ? 3.5 : 0, borderColor: C.brand, marginTop: 3 }} />
@@ -141,15 +191,32 @@ export default function Track() {
             </Row>
           ))}
 
-          <View style={{ backgroundColor: C.brandDark, borderRadius: radius.card, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6 }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="caption" color={C.brandMint}>Share this code only when they arrive</Text>
-              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 26, color: C.surface, letterSpacing: 6, marginTop: 4 }}>7314</Text>
+          {beforeStart && (
+            <View style={{ backgroundColor: C.brandDark, borderRadius: radius.card, padding: 16, marginTop: 6 }}>
+              <Text variant="caption" color={C.brandMint}>Start code: share it only when they arrive</Text>
+              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 26, color: C.surface, letterSpacing: 6, marginTop: 4 }}>{booking.startOtp}</Text>
             </View>
-            <Pressable onPress={() => router.push('/rate')} style={{ borderWidth: 1, borderColor: '#2E7A6B', borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 8 }}>
-              <Text variant="smallStrong" color={C.surface}>Details</Text>
-            </Pressable>
-          </View>
+          )}
+
+          {booking.status === 'completed' && (
+            <Button
+              title={booking.rating ? 'View invoice' : 'Rate this visit'}
+              full
+              style={{ marginTop: 14 }}
+              onPress={() => router.push({ pathname: '/rate', params: { code: booking.code } })}
+            />
+          )}
+
+          {/* Development builds only: there is no partner app yet to move the job along. */}
+          {__DEV__ && FLOW.indexOf(booking.status) >= 0 && booking.status !== 'completed' && (
+            <Button
+              title="Dev: move to next step"
+              kind="secondary"
+              full
+              style={{ marginTop: 14 }}
+              onPress={() => useBooking.getState().devAdvance(booking.code).catch((e) => notify("Couldn't update", e.message))}
+            />
+          )}
         </ScrollView>
       </View>
     </SafeAreaView>

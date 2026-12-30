@@ -42,17 +42,33 @@ The first run auto-creates the SQLite database `fixora.db` and seeds the catalog
 | GET | `/catalog/categories` | All service categories |
 | GET | `/catalog/services?category=cleaning` | Services (optionally by category) |
 | GET | `/catalog/services/{service_id}` | One service |
+| POST | `/bookings` | Book a visit (the server works out the price) |
+| GET | `/bookings` | My bookings |
+| GET | `/bookings/{code}` | One of my bookings |
+| POST | `/bookings/{code}/reschedule` | Move it (until the professional sets off) |
+| POST | `/bookings/{code}/cancel` | Cancel it (until the professional sets off) |
+| POST | `/bookings/{code}/rate` | Rate a completed job |
+| POST | `/bookings/{code}/dev-advance` | `ENV=dev` only: move the job to its next status |
+
+All `/bookings` endpoints need `Authorization: Bearer <token>`. No payment gateway is connected,
+so `paymentStatus` is always `due`.
+
+## Tests
+```bash
+python -m unittest      # uses a temporary database, not your fixora.db
+```
 
 ## Project layout
 ```
 app/
   main.py              FastAPI app, CORS, startup (create tables + seed)
   core/                config (.env), database engine, security (JWT, OTP)
-  models/              SQLAlchemy tables (User, OtpCode, Category, Service)
+  models/              SQLAlchemy tables (User, OtpCode, Category, Service, Booking)
   schemas/             Pydantic request/response shapes
   api/
     deps.py            get_db, get_current_user
-    routes/            health, auth, catalog
+    routes/            health, auth, catalog, bookings
+  services/            pricing and bookable slots (mirrored in the app)
   db/seed.py           Seed catalog (matches the app's mock data)
 ```
 
@@ -62,5 +78,5 @@ app/
 3. (Recommended) add Alembic for migrations instead of auto `create_all`.
 
 ## Next up
-Bookings, payments (Razorpay), wallet, ratings, live tracking (WebSockets), FCM push.
+Partner app API, payments (Razorpay), wallet, ratings, live tracking (WebSockets), FCM push.
 SMS: wire a provider (MSG91 / Twilio) where the `TODO` is in `app/api/routes/auth.py`.

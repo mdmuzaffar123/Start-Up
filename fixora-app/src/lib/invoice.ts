@@ -29,7 +29,7 @@ function html(d: InvoiceData): string {
     )
     .join('');
 
-  const discountRow = d.discount > 0 ? `<tr><td colspan="2">Coupon discount</td><td class="num green">− ${rupee(d.discount)}</td></tr>` : '';
+  const discountRow = d.discount > 0 ? `<tr><td colspan="2">Discount</td><td class="num green">− ${rupee(d.discount)}</td></tr>` : '';
 
   return `<!doctype html><html><head><meta charset="utf-8">
   <style>
@@ -76,8 +76,8 @@ function html(d: InvoiceData): string {
       <div><span>Visit & convenience fee</span><span>${rupee(d.visitFee)}</span></div>
       ${discountRow}
       <div><span>GST (18%)</span><span>${rupee(d.tax)}</span></div>
-      <div class="grand"><span>Total paid</span><span>${rupee(d.total)}</span></div>
-      <div class="muted" style="justify-content:flex-start">Paid via ${d.paymentMode}</div>
+      <div class="grand"><span>Total</span><span>${rupee(d.total)}</span></div>
+      <div class="muted" style="justify-content:flex-start">Payment: ${d.paymentMode}</div>
     </div>
 
     <div class="foot">

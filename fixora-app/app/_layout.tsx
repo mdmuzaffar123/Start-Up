@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { SplashScreen } from '@/components/SplashScreen';
 import { useCatalog } from '@/store/catalog';
 import { useAuth } from '@/store/auth';
+import { useBooking } from '@/store/booking';
 import {
   useFonts,
   SpaceGrotesk_600SemiBold,
@@ -44,6 +45,14 @@ export default function RootLayout() {
 
   const ready = loaded && minPlayed && sessionReady;
 
+  // Bookings belong to the logged-in user: load them on login, drop them on logout.
+  const token = useAuth((s) => s.token);
+  useEffect(() => {
+    if (!token) return;
+    useBooking.getState().refresh();
+    return () => useBooking.getState().reset();
+  }, [token]);
+
   // Whenever the session ends (log out, or the server rejects it), go to login.
   useEffect(() => {
     if (!ready) return;
@@ -72,6 +81,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="profile-edit" options={{ presentation: 'modal' }} />
             <Stack.Screen name="refer" />
+            <Stack.Screen name="reschedule" />
             <Stack.Screen name="saved" />
             <Stack.Screen name="language" />
             <Stack.Screen name="terms" />

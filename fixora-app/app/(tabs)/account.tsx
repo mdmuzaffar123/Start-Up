@@ -7,10 +7,10 @@ import { Text, Card, Row, Avatar, Button } from '@/components/ui';
 import { Icon, IconName } from '@/components/Icon';
 import { useProfile } from '@/store/profile';
 import { useAuth } from '@/store/auth';
+import { groupBookings, useBooking } from '@/store/booking';
 import { useT, useLang, LANGUAGES } from '@/store/i18n';
 
-const stats = [
-  { value: '11', label: 'Bookings' },
+const sampleStats = [
   { value: '₹1,240', label: 'Saved with Plus' },
   { value: '4.9', label: 'Rating given' },
 ];
@@ -27,14 +27,17 @@ function rateApp() {
 export default function Account() {
   const t = useT();
   const { name, phone, email, photoUri, initials } = useProfile();
+  const bookings = useBooking((s) => s.bookings) ?? [];
+  const upcoming = groupBookings(bookings).upcoming.length;
+  const stats = [{ value: String(bookings.length), label: 'Bookings' }, ...sampleStats];
   const langCode = useLang((s) => s.code);
   const langName = LANGUAGES.find((l) => l.code === langCode)?.native ?? 'English';
 
   const g1: Item[] = [
-    { key: 'm_bookings', icon: 'calendar', meta: '2', href: '/(tabs)/bookings' },
+    { key: 'm_bookings', icon: 'calendar', meta: upcoming ? String(upcoming) : undefined, href: '/(tabs)/bookings' },
     { key: 'm_saved', icon: 'bookmark', href: '/saved' },
     { key: 'm_addresses', icon: 'pin', meta: '3', href: '/location' },
-    { key: 'm_reviews', icon: 'star', meta: '9', href: '/rate' },
+    { key: 'm_reviews', icon: 'star', href: '/rate' },
     { key: 'm_warranty', icon: 'shield', href: '/support' },
   ];
   const g2: Item[] = [

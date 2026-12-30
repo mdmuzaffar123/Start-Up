@@ -1,29 +1,24 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button, Badge } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { useCart, computeBill } from '@/store/cart';
+import { DatePicker, TimePicker } from '@/components/SlotPicker';
+import { useCart, computeBill, linePrice } from '@/store/cart';
 import { useCatalog } from '@/store/catalog';
+import { useBooking, canBook } from '@/store/booking';
+import { useAuth } from '@/store/auth';
+import { useProfile } from '@/store/profile';
+import { ApiError, type PaymentMethod } from '@/lib/bookings';
+import { firstOpenSlot, formatSlot, isOpen } from '@/lib/slots';
 import { inr } from '@/lib/money';
 
 type Step = 'cart' | 'slot' | 'pay';
-type PayId = 'later' | 'upi' | 'card' | 'wallet';
-
-const days = [
-  { dow: 'Today', num: '31', mon: 'Dec' },
-  { dow: 'Thu', num: '01', mon: 'Jan' },
-  { dow: 'Fri', num: '02', mon: 'Jan' },
-  { dow: 'Sat', num: '03', mon: 'Jan' },
-  { dow: 'Sun', num: '04', mon: 'Jan' },
-];
-const times = ['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '03:00 PM', '04:00 PM', '05:00 PM'];
-const full = [0, 4];
 
 // Payment methods and their admin-set offers (shown against the method they apply to).
-const methods: { id: PayId; name: string; desc: string; offer?: string; icon: any }[] = [
+const methods: { id: PaymentMethod; name: string; desc: string; offer?: string; icon: any }[] = [
   { id: 'later', name: 'Pay after the service', desc: 'Inspect the work first, then pay', icon: 'shield' },
   { id: 'upi', name: 'UPI', desc: 'GPay, PhonePe, Paytm, BHIM', offer: '₹25 cashback to wallet', icon: 'rupee' },
   { id: 'card', name: 'Credit / Debit card', desc: 'Visa, Mastercard, RuPay', offer: '10% off up to ₹150 · HDFC cards', icon: 'card' },
@@ -37,10 +32,14 @@ export default function Checkout() {
   const serviceById = useCatalog((s) => s.serviceById);
   const { lines, coupon, isPlus, setQty, applyCoupon } = useCart();
   const bill = computeBill(lines, coupon, isPlus);
-  const [day, setDay] = useState(0);
-  const [slot, setSlot] = useState(3);
+  const [slot, setSlot] = useState(firstOpenSlot);
+  const { name, phone, address } = useProfile();
+  useAuth((s) => s.token); // re-render when the user logs in
+  const loggedIn = canBook();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const [pay, setPay] = useState<PayId>('later');
+  const [pay, setPay] = useState<PaymentMethod>('later');
   const [upiId, setUpiId] = useState('');
   const [card, setCard] = useState({ num: '', exp: '', cvv: '', name: '' });
 
@@ -48,7 +47,7 @@ export default function Checkout() {
   const stepNo = step === 'cart' ? 'Step 1 of 3' : step === 'slot' ? 'Step 2 of 3' : 'Step 3 of 3';
 
   // Offers reduce what the user pays on prepaid methods.
-  const methodDiscount = pay === 'upi' ? 25 : pay === 'card' ? Math.min(150, Math.round(bill.total * 0.1)) : 0;
+  const methodDiscount = pay === 'upi' ? 25 : pay === 'card' ? Math.min(150, Math.round((bill.total * 10) / 100)) : 0;
   const payTotal = pay === 'later' ? bill.total : bill.total - methodDiscount;
 
   const payReady =
@@ -60,16 +59,54 @@ export default function Checkout() {
   const next = () => {
     if (step === 'cart') setStep('slot');
     else if (step === 'slot') setStep('pay');
-    else router.replace('/confirmed');
+    else if (!loggedIn) router.push('/login');
+    else placeBooking();
+  };
+
+  // A retry of the same order reuses its reference, so the server can't book it twice.
+  const order = useRef({ key: '', ref: '' });
+  const placeBooking = async () => {
+    const details = {
+      items: lines.map((l) => ({ serviceId: l.id, package: l.pkg, qty: l.qty })),
+      ...slot,
+      contactName: name,
+      address,
+      paymentMethod: pay,
+      coupon,
+      expectedTotal: payTotal,
+    };
+    const key = JSON.stringify(details);
+    if (order.current.key !== key) {
+      order.current = { key, ref: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}` };
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const booking = await useBooking.getState().place({ ...details, clientRef: order.current.ref });
+      router.replace({ pathname: '/confirmed', params: { code: booking.code } });
+      useCart.getState().clear();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+      // The price moved: load the new prices so the cart shows the right total.
+      if (e instanceof ApiError && e.status === 409) useCatalog.getState().hydrate();
+    }
   };
   const back = () => {
+    setError(null);
     if (step === 'cart') router.back();
     else if (step === 'slot') setStep('cart');
     else setStep('slot');
   };
 
   const cta =
-    step === 'cart' ? 'Select slot' : step === 'slot' ? 'Continue' : pay === 'later' ? 'Confirm booking' : `Pay ${inr(payTotal)}`;
+    step === 'cart' ? 'Select slot' : step === 'slot' ? 'Continue' : !loggedIn ? 'Log in to book' : busy ? 'Booking…' : pay === 'later' ? 'Confirm booking' : `Pay ${inr(payTotal)}`;
+
+  const blocked =
+    busy ||
+    lines.length === 0 ||
+    (step === 'slot' && !isOpen(slot)) ||
+    (step === 'pay' && loggedIn && !payReady);
 
   return (
     <Screen
@@ -81,9 +118,11 @@ export default function Checkout() {
             <Text variant="price">{step === 'pay' ? inr(payTotal) : inr(bill.total)}</Text>
             <Text variant="caption" color={C.muted}>
               {step === 'cart'
-                ? `${bill.count} services`
+                ? `${bill.count} service${bill.count === 1 ? '' : 's'}`
                 : step === 'slot'
-                ? `${days[day].dow} ${days[day].num} · ${times[slot]}`
+                ? isOpen(slot)
+                  ? formatSlot(slot)
+                  : 'Pick a time'
                 : pay === 'later'
                 ? 'Due after job is complete'
                 : methodDiscount > 0
@@ -91,30 +130,45 @@ export default function Checkout() {
                 : 'Prepaid'}
             </Text>
           </View>
-          <Button title={cta} disabled={step === 'pay' && !payReady} onPress={next} />
+          <Button title={cta} disabled={blocked} onPress={next} />
         </Row>
       }
     >
-      {step === 'cart' && (
+      {!!error && (
+        <View accessibilityRole="alert" style={{ margin: space.lg, backgroundColor: C.dangerSoft, borderWidth: 1, borderColor: C.dangerEdge, borderRadius: radius.card, padding: 13 }}>
+          <Text variant="small" color={C.danger}>{error}</Text>
+        </View>
+      )}
+
+      {step === 'cart' && lines.length === 0 && (
+        <View style={{ alignItems: 'center', paddingVertical: 64, paddingHorizontal: 24 }}>
+          <Icon name="calendar" size={56} color={C.hint} strokeWidth={1.5} />
+          <Text variant="h3" style={{ marginTop: 14 }}>Your cart is empty</Text>
+          <Text variant="small" center color={C.muted} style={{ marginTop: 6, marginBottom: 16 }}>Add a service to book a visit.</Text>
+          <Button title="Browse services" onPress={() => router.replace('/(tabs)')} />
+        </View>
+      )}
+
+      {step === 'cart' && lines.length > 0 && (
         <>
           <Card raised style={{ margin: space.lg, marginBottom: 12 }}>
             {lines.map((l) => {
               const s = serviceById(l.id);
               if (!s) return null;
               return (
-                <Row key={l.id} style={{ alignItems: 'flex-start', gap: 12, paddingBottom: 14, marginBottom: 14, borderBottomWidth: 1, borderColor: C.hairline }}>
+                <Row key={`${l.id}/${l.pkg}`} style={{ alignItems: 'flex-start', gap: 12, paddingBottom: 14, marginBottom: 14, borderBottomWidth: 1, borderColor: C.hairline }}>
                   <View style={{ width: 46, height: 46, borderRadius: radius.md, backgroundColor: C.tint[s.tint].bg, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name={s.icon} size={22} color={C.tint[s.tint].fg} strokeWidth={1.5} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong">{s.name}</Text>
-                    <Text variant="caption" color={C.muted} style={{ marginTop: 3 }}>{s.meta}</Text>
-                    <Text variant="price" style={{ fontSize: 14.5, marginTop: 7 }}>{inr(s.price * l.qty)}</Text>
+                    <Text variant="caption" color={C.muted} style={{ marginTop: 3 }}>{l.pkg ?? s.meta}</Text>
+                    <Text variant="price" style={{ fontSize: 14.5, marginTop: 7 }}>{inr(linePrice(l) * l.qty)}</Text>
                   </View>
                   <Row style={{ borderWidth: 1.5, borderColor: C.brandEdge, borderRadius: 9 }}>
-                    <Pressable accessibilityLabel="Reduce quantity" onPress={() => setQty(l.id, l.qty - 1)} style={stepBtn}><Icon name="minus" size={16} color={C.brand} /></Pressable>
+                    <Pressable accessibilityLabel="Reduce quantity" onPress={() => setQty(l, l.qty - 1)} style={stepBtn}><Icon name="minus" size={16} color={C.brand} /></Pressable>
                     <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 13.5, color: C.brand, minWidth: 16, textAlign: 'center' }}>{l.qty}</Text>
-                    <Pressable accessibilityLabel="Increase quantity" onPress={() => setQty(l.id, l.qty + 1)} style={stepBtn}><Icon name="plus" size={16} color={C.brand} /></Pressable>
+                    <Pressable accessibilityLabel="Increase quantity" onPress={() => setQty(l, l.qty + 1)} style={stepBtn}><Icon name="plus" size={16} color={C.brand} /></Pressable>
                   </Row>
                 </Row>
               );
@@ -130,9 +184,9 @@ export default function Checkout() {
               <Icon name="gift" size={19} color={C.accentInk} />
               <View style={{ flex: 1 }}>
                 <Text variant="smallStrong">{coupon ? 'FIXORA20 applied' : 'Apply a coupon'}</Text>
-                <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>{coupon ? `You saved ${inr(bill.discount)}` : '3 offers available for Sector 62'}</Text>
+                <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>{coupon ? `You saved ${inr(bill.discount)}` : 'FIXORA20: 20% off your first booking'}</Text>
               </View>
-              <Text variant="smallStrong" color={C.accentInk}>{coupon ? 'Remove' : 'View'}</Text>
+              <Text variant="smallStrong" color={C.accentInk}>{coupon ? 'Remove' : 'Apply'}</Text>
             </Pressable>
           </Card>
 
@@ -146,37 +200,19 @@ export default function Checkout() {
             <Row style={{ gap: 12, alignItems: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: radius.card, padding: 14 }}>
               <Icon name="home" size={19} color={C.brand} />
               <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">Home · Aarav Raina</Text>
-                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>B-404, Skyline Residency, Sector 62, Noida 201309 · +91 98765 43210</Text>
+                <Text variant="bodyStrong">Home · {name}</Text>
+                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{address} · {phone}</Text>
               </View>
-              <Pressable onPress={() => router.push('/location')}><Text variant="smallStrong" color={C.brandDark}>Change</Text></Pressable>
+              <Pressable onPress={() => router.push('/profile-edit')}><Text variant="smallStrong" color={C.brandDark}>Change</Text></Pressable>
             </Row>
           </Section>
 
           <Section title="Pick a date">
-            <Row style={{ gap: 9 }}>
-              {days.map((d, i) => (
-                <Pressable key={i} onPress={() => setDay(i)} style={{ flex: 1, borderWidth: 1.5, borderColor: day === i ? C.brand : C.border, backgroundColor: day === i ? C.brand : C.surface, borderRadius: radius.card, paddingVertical: 11, alignItems: 'center', gap: 3 }}>
-                  <Text variant="caption" color={day === i ? C.brandMint : C.faint} style={{ fontFamily: 'Inter_600SemiBold' }}>{d.dow}</Text>
-                  <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: day === i ? C.surface : C.ink }}>{d.num}</Text>
-                  <Text variant="caption" color={day === i ? C.brandMint : C.faint}>{d.mon}</Text>
-                </Pressable>
-              ))}
-            </Row>
+            <DatePicker slot={slot} onChange={setSlot} />
           </Section>
 
           <Section title="Pick a start time">
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
-              {times.map((t, i) => {
-                const isFull = full.includes(i);
-                const on = slot === i && !isFull;
-                return (
-                  <Pressable key={t} disabled={isFull} onPress={() => setSlot(i)} style={{ width: '31.5%', borderWidth: 1.5, borderColor: isFull ? C.border : on ? C.brand : C.border, backgroundColor: isFull ? '#EDEFEA' : on ? C.brand : C.surface, borderRadius: radius.md, paddingVertical: 11, alignItems: 'center' }}>
-                    <Text variant="smallStrong" color={isFull ? '#A9B0A9' : on ? C.surface : C.ink2}>{t}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <TimePicker slot={slot} onChange={setSlot} />
           </Section>
         </>
       )}
@@ -185,7 +221,7 @@ export default function Checkout() {
         <>
           <View style={{ backgroundColor: C.brandDark, padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <View style={{ flex: 1 }}>
-              <Text variant="small" color={C.brandMint}>Deep cleaning + bathroom · {days[day].dow} {days[day].num} {days[day].mon}, {times[slot]}</Text>
+              <Text variant="small" color={C.brandMint}>{bill.count} service{bill.count === 1 ? '' : 's'} · {formatSlot(slot)}</Text>
               <Text variant="priceLg" color={C.surface} style={{ fontSize: 24, marginTop: 3 }}>{inr(payTotal)}</Text>
             </View>
           </View>

@@ -11,9 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.db.seed import seed
+from app.models import booking as _booking  # noqa: F401  (register tables)
 from app.models import catalog as _catalog  # noqa: F401  (register tables)
 from app.models import user as _user  # noqa: F401  (register tables)
-from app.api.routes import auth, catalog, health
+from app.api.routes import auth, bookings, catalog, health
 
 
 @asynccontextmanager
@@ -39,6 +40,7 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(catalog.router)
+app.include_router(bookings.router)
 
 
 @app.get("/", tags=["health"])

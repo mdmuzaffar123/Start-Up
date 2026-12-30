@@ -126,9 +126,9 @@ src/
 
 ## 📝 Notes
 
-- **Login and the service catalog** use the [backend](../fixora-backend/README.md). If it can't be
-  reached, the app uses bundled catalog data and an offline demo login.
-- Everything else (bookings, wallet, offers, partner app) is still **local mock data**.
+- **Login, the service catalog and bookings** use the [backend](../fixora-backend/README.md). If it can't be
+  reached, the app uses bundled catalog data and an offline demo login (booking needs a real login).
+- Everything else (wallet, notifications, offers, partner app) is still **local mock data**.
 - **Pricing** lives only in `computeBill()` (`src/store/cart.ts`) — change GST or the
   Plus visit-fee waiver there.
 - **Admin-managed** content (offers, category images, referral amounts) is modelled in
