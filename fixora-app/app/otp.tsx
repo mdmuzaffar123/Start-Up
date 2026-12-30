@@ -1,0 +1,137 @@
+import React, { useState } from 'react';
+import { View, Pressable } from 'react-native';
+import { router } from 'expo-router';
+import { color as C, radius, space } from '@/theme/tokens';
+import { Screen, Header } from '@/components/Screen';
+import { Text, Button, Row, Badge } from '@/components/ui';
+import { useAuth } from '@/store/auth';
+import { formatPhone, verifyOtp } from '@/lib/auth';
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'];
+
+export default function Otp() {
+  const { phone, devCode, offline } = useAuth();
+  const [otp, setOtp] = useState(devCode ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const full = otp.length === 6;
+
+  const display = formatPhone(phone);
+
+  const press = (k: string) => {
+    setError(null);
+    if (k === '<') setOtp((o) => o.slice(0, -1));
+    else if (k && otp.length < 6) setOtp((o) => o + k);
+  };
+
+  const onVerify = async () => {
+    setError(null);
+    if (offline) {
+      useAuth.getState().setSession('offline', { id: 0, phone, name: '', email: '', role: 'customer' });
+      router.replace('/location');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { token, user } = await verifyOtp(phone, otp);
+      useAuth.getState().setSession(token, user);
+      router.replace('/location');
+    } catch (e) {
+      setError((e as Error).message || 'Invalid code');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen
+      scroll={false}
+      bg={C.ground}
+      header={<Header title="" step="Step 2 of 2" />}
+      footer={
+        <View>
+          <Button title={busy ? 'Verifying…' : 'Verify & continue'} full disabled={!full || busy} onPress={onVerify} />
+          <Text variant="caption" center color={C.faint} style={{ marginTop: 14 }}>
+            By continuing you agree to Fixora's Terms and Privacy Policy.
+          </Text>
+        </View>
+      }
+    >
+      <View style={{ flex: 1 }}>
+        <View style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>
+          <Text variant="h1" style={{ marginBottom: 8 }}>Verify your number</Text>
+          <Text variant="body" color={C.muted}>
+            A 6-digit code was sent to <Text variant="bodyStrong">{display}</Text> ·{' '}
+            <Text variant="bodyStrong" color={C.brandDark} onPress={() => router.back()}>Change</Text>
+          </Text>
+        </View>
+
+        <Row style={{ paddingHorizontal: space.screen, paddingTop: 24, gap: 9 }}>
+          {[0, 1, 2, 3, 4, 5].map((i) => {
+            const active = otp.length === i;
+            return (
+              <View
+                key={i}
+                style={{
+                  flex: 1,
+                  height: 56,
+                  borderRadius: radius.md,
+                  backgroundColor: C.surface,
+                  borderWidth: 1.5,
+                  borderColor: active ? C.brand : otp[i] ? C.brandEdge : C.border,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 22, color: C.ink }}>{otp[i] ?? ''}</Text>
+              </View>
+            );
+          })}
+        </Row>
+
+        <Row style={{ paddingHorizontal: space.screen, paddingTop: 14, justifyContent: 'space-between' }}>
+          <Text variant="small" color={C.muted}>Resend code in 0:24</Text>
+          <Badge label="Auto-reading SMS" />
+        </Row>
+
+        {error ? (
+          <Text variant="small" color={C.danger} style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>{error}</Text>
+        ) : devCode ? (
+          <Text variant="small" color={C.muted} style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>
+            Dev mode — your code is <Text variant="smallStrong" color={C.brandDark}>{devCode}</Text>
+          </Text>
+        ) : offline ? (
+          <Text variant="small" color={C.muted} style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>
+            Offline demo — enter any 6 digits.
+          </Text>
+        ) : null}
+
+        <View style={{ flex: 1 }} />
+
+        <View style={{ backgroundColor: '#E8EBE6', paddingHorizontal: space.lg, paddingTop: 12, paddingBottom: 20, flexDirection: 'row', flexWrap: 'wrap' }}>
+          {KEYS.map((k, idx) => (
+            <View key={idx} style={{ width: '33.33%', padding: 4 }}>
+              {k === '' ? (
+                <View style={{ height: 52 }} />
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={k === '<' ? 'Delete last digit' : `Digit ${k}`}
+                  onPress={() => press(k)}
+                  style={({ pressed }) => ({
+                    height: 52,
+                    borderRadius: radius.md,
+                    backgroundColor: pressed ? '#ECEFEA' : C.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  })}
+                >
+                  <Text style={{ fontFamily: 'SpaceGrotesk_600SemiBold', fontSize: 21, color: C.ink }}>{k}</Text>
+                </Pressable>
+              )}
+            </View>
+          ))}
+        </View>
+      </View>
+    </Screen>
+  );
+}

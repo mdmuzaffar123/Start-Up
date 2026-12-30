@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Fixora",
+    "slug": "fixora",
+    "scheme": "fixora",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.fixora.app"
+    },
+    "android": {
+      "package": "com.fixora.app",
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-status-bar",
+      "expo-sharing",
+      "expo-secure-store"
+    ]
+  }
+}

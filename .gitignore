@@ -1,13 +1,5 @@
-node_modules/
-.expo/
-dist/
-web-build/
-*.log
+# Editor / OS files. Each project has its own .gitignore too.
+.vscode/
 .DS_Store
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
+Thumbs.db
 .env
-.env.local
