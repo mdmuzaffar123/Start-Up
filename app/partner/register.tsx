@@ -5,7 +5,7 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { categories } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 
 /**
  * Worker (professional) onboarding. Collects the details Fixora needs to verify
@@ -14,6 +14,7 @@ import { categories } from '@/data/catalog';
  * queue; here it validates locally and routes to the partner dashboard.
  */
 export default function Register() {
+  const categories = useCatalog((s) => s.categories);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -74,7 +75,7 @@ export default function Register() {
       <Card raised style={{ margin: space.lg, marginBottom: 12 }}>
         <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>Your details</Text>
         <Field label="Full name (as on ID)" value={name} onChange={setName} placeholder="Rohit Kumar" />
-        <Field label="Mobile number" value={phone} onChange={(t) => setPhone(t.replace(/[^0-9]/g, '').slice(0, 10))} placeholder="98107 43210" keyboardType="number-pad" prefix="+91" />
+        <Field label="Mobile number" value={phone} onChange={(t) => setPhone(t.replace(/[^0-9]/g, '').slice(0, 10))} placeholder="98765 43210" keyboardType="number-pad" prefix="+91" />
         <Field label="Email (optional)" value={email} onChange={setEmail} placeholder="rohit@email.com" keyboardType="email-address" />
         <Field label="Years of experience" value={exp} onChange={(t) => setExp(t.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="6" keyboardType="number-pad" last />
       </Card>

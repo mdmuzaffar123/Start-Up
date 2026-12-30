@@ -5,7 +5,7 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { serviceById } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 import { useSaved } from '@/store/saved';
 import { useT } from '@/store/i18n';
 import { inr } from '@/lib/money';
@@ -14,6 +14,7 @@ export default function Saved() {
   const t = useT();
   const ids = useSaved((s) => s.ids);
   const remove = useSaved((s) => s.remove);
+  const serviceById = useCatalog((s) => s.serviceById);
   const items = ids.map((id) => serviceById(id)).filter(Boolean) as NonNullable<ReturnType<typeof serviceById>>[];
 
   return (

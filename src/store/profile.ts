@@ -15,7 +15,7 @@ type ProfileState = Profile & {
 
 export const useProfile = create<ProfileState>((set, get) => ({
   name: 'Aarav Raina',
-  phone: '+91 98107 43210',
+  phone: '+91 98765 43210',
   email: 'aarav.r@email.com',
   address: 'B-404, Skyline Residency, Sector 62, Noida 201309',
   photoUri: null,

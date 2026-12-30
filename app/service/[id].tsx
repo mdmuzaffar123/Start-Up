@@ -5,15 +5,18 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen } from '@/components/Screen';
 import { Text, Card, Row, Button, Badge, Avatar } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { serviceById, packagesFor } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 import { useCart } from '@/store/cart';
 import { useSaved } from '@/store/saved';
 import { inr } from '@/lib/money';
 
 export default function ServiceDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const serviceById = useCatalog((s) => s.serviceById);
+  const packagesFor = useCatalog((s) => s.packagesFor);
   const svc = serviceById(id ?? '') ?? serviceById('deep-2bhk')!;
-  const packs = packagesFor[svc.id] ?? [{ name: svc.name, desc: svc.meta, price: svc.price }];
+  const packsFromApi = packagesFor(svc.id);
+  const packs = packsFromApi.length ? packsFromApi : [{ name: svc.name, desc: svc.meta, price: svc.price }];
   const [pick, setPick] = useState(0);
   const add = useCart((s) => s.add);
   const saved = useSaved((s) => s.ids.includes(svc.id));

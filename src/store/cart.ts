@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { serviceById } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 import { GST_RATE, VISIT_FEE } from '@/lib/money';
 
 export type CartLine = { id: string; qty: number };
@@ -53,7 +53,7 @@ export function computeBill(lines: CartLine[], coupon: string | null, isPlus: bo
   let itemTotal = 0;
   let count = 0;
   for (const line of lines) {
-    const svc = serviceById(line.id);
+    const svc = useCatalog.getState().serviceById(line.id);
     if (!svc) continue;
     itemTotal += svc.price * line.qty;
     count += line.qty;

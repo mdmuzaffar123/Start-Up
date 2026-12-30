@@ -5,16 +5,34 @@ import { router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Button, Row } from '@/components/ui';
+import { useAuth } from '@/store/auth';
+import { requestOtp } from '@/lib/auth';
 
 export default function Login() {
   const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
   const valid = phone.replace(/\D/g, '').length === 10;
+
+  const onSend = async () => {
+    const e164 = '+91' + phone.replace(/\D/g, '');
+    setBusy(true);
+    try {
+      const { devCode } = await requestOtp(e164);
+      useAuth.getState().setPending(e164, devCode, false);
+    } catch {
+      // Backend unreachable — fall back to local demo (any code works).
+      useAuth.getState().setPending(e164, null, true);
+    } finally {
+      setBusy(false);
+      router.push('/otp');
+    }
+  };
 
   return (
     <Screen
       scroll={false}
       bg={C.ground}
-      header={<Header title="" />}
+      header={<Header title="" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
       contentStyle={{ paddingHorizontal: space.screen }}
     >
       <View style={{ flex: 1, paddingTop: 10 }}>
@@ -31,14 +49,14 @@ export default function Login() {
             value={phone}
             onChangeText={(t) => setPhone(t.replace(/[^0-9]/g, '').slice(0, 10))}
             keyboardType="number-pad"
-            placeholder="98107 43210"
+            placeholder="98765 43210"
             placeholderTextColor={C.faint}
             autoFocus
             style={{ flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, letterSpacing: 1, color: C.ink }}
           />
         </Row>
 
-        <Button title="Send OTP" full disabled={!valid} style={{ marginTop: 18 }} onPress={() => router.push('/otp')} />
+        <Button title={busy ? 'Sending…' : 'Send OTP'} full disabled={!valid || busy} style={{ marginTop: 18 }} onPress={onSend} />
 
         <Row style={{ gap: 12, marginVertical: 24 }}>
           <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />

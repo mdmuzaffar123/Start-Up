@@ -1,0 +1,63 @@
+import { create } from 'zustand';
+import { fetchMe, formatPhone, type AuthUser } from '@/lib/auth';
+import { clearSession, loadSession, saveSession } from '@/lib/session';
+import { useProfile } from '@/store/profile';
+
+type AuthState = {
+  token: string | null;
+  user: AuthUser | null;
+  /** E.164 phone currently being verified, e.g. +919876543210 */
+  phone: string;
+  /** Dev-mode OTP returned by the backend (so we can show/auto-fill it). */
+  devCode: string | null;
+  /** True when the backend was unreachable and we fell back to local demo mode. */
+  offline: boolean;
+  setPending: (phone: string, devCode: string | null, offline: boolean) => void;
+  /** Log in. Saved on the device, except for the fake offline-demo session. */
+  setSession: (token: string, user: AuthUser) => void;
+  /**
+   * Called once at launch: bring back the saved login and check it with the
+   * server. Resolves after RESTORE_WAIT_MS at most, so a slow network can't hold
+   * up the splash; a rejection that arrives later still logs the user out.
+   */
+  restore: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+const RESTORE_WAIT_MS = 2500;
+
+const LOGGED_OUT = { token: null, user: null, phone: '', devCode: null, offline: false };
+
+export const useAuth = create<AuthState>((set, get) => ({
+  ...LOGGED_OUT,
+  setPending: (phone, devCode, offline) => set({ phone, devCode, offline }),
+  setSession: (token, user) => {
+    set({ token, user, devCode: null });
+    useProfile.getState().update({ phone: formatPhone(user.phone) });
+    if (!get().offline) {
+      saveSession({ token, user }).catch((e) => console.warn('[auth] could not save session', e));
+    }
+  },
+  restore: async () => {
+    const saved = await loadSession();
+    if (!saved) return;
+    get().setSession(saved.token, saved.user);
+
+    const check = fetchMe(saved.token).then(
+      async (user) => {
+        // Ignore the answer if the user has logged out or in again meanwhile.
+        if (get().token !== saved.token) return;
+        if (user) get().setSession(saved.token, user);
+        else await get().signOut();
+      },
+      () => {
+        // Server unreachable: that says nothing about the token, so stay logged in.
+      }
+    );
+    await Promise.race([check, new Promise<void>((done) => setTimeout(done, RESTORE_WAIT_MS))]);
+  },
+  signOut: async () => {
+    set(LOGGED_OUT);
+    await clearSession().catch((e) => console.warn('[auth] could not clear session', e));
+  },
+}));

@@ -6,7 +6,7 @@ import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button, Badge } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { useCart, computeBill } from '@/store/cart';
-import { serviceById } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 import { inr } from '@/lib/money';
 
 type Step = 'cart' | 'slot' | 'pay';
@@ -34,6 +34,7 @@ const upiApps = ['GPay', 'PhonePe', 'Paytm', 'BHIM'];
 
 export default function Checkout() {
   const [step, setStep] = useState<Step>('cart');
+  const serviceById = useCatalog((s) => s.serviceById);
   const { lines, coupon, isPlus, setQty, applyCoupon } = useCart();
   const bill = computeBill(lines, coupon, isPlus);
   const [day, setDay] = useState(0);
@@ -146,7 +147,7 @@ export default function Checkout() {
               <Icon name="home" size={19} color={C.brand} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">Home · Aarav Raina</Text>
-                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>B-404, Skyline Residency, Sector 62, Noida 201309 · +91 98107 43210</Text>
+                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>B-404, Skyline Residency, Sector 62, Noida 201309 · +91 98765 43210</Text>
               </View>
               <Pressable onPress={() => router.push('/location')}><Text variant="smallStrong" color={C.brandDark}>Change</Text></Pressable>
             </Row>

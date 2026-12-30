@@ -5,14 +5,17 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { categories, servicesByCategory } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 import { useCart, computeBill } from '@/store/cart';
 import { inr } from '@/lib/money';
 
 export default function Category() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  const categories = useCatalog((s) => s.categories);
+  const services = useCatalog((s) => s.services);
   const cat = categories.find((c) => c.slug === slug) ?? categories[0];
-  const list = servicesByCategory(cat.slug);
+  const inCat = services.filter((s) => s.categorySlug === cat.slug);
+  const list = inCat.length ? inCat : services.filter((s) => s.categorySlug === 'cleaning');
   const { lines, coupon, isPlus, add } = useCart();
   const bill = computeBill(lines, coupon, isPlus);
 

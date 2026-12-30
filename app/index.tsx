@@ -1,14 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Text, Button, Row } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { useAuth } from '@/store/auth';
 
 export default function Onboarding() {
+  // Read once: this screen stays mounted under the login flow, and must not
+  // redirect when the user logs in from there.
+  const [loggedIn] = useState(() => !!useAuth.getState().token);
+  if (loggedIn) return <Redirect href="/(tabs)" />;
+
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.brandDark }}>
       <StatusBar style="light" />

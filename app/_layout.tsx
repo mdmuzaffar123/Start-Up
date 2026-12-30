@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View } from 'react-native';
 import { SplashScreen } from '@/components/SplashScreen';
+import { useCatalog } from '@/store/catalog';
+import { useAuth } from '@/store/auth';
 import {
   useFonts,
   SpaceGrotesk_600SemiBold,
@@ -28,14 +30,33 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  // Keep the animated splash up until fonts are ready AND it has played a beat.
+  // Keep the animated splash up until fonts are ready, it has played a beat,
+  // and we know whether the user is already logged in.
   const [minPlayed, setMinPlayed] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setMinPlayed(true), 2800);
+    // Pull the live catalog from the backend while the splash plays.
+    useCatalog.getState().hydrate();
+    useAuth.getState().restore().finally(() => setSessionReady(true));
     return () => clearTimeout(id);
   }, []);
 
-  if (!loaded || !minPlayed) {
+  const ready = loaded && minPlayed && sessionReady;
+
+  // Whenever the session ends (log out, or the server rejects it), go to login.
+  useEffect(() => {
+    if (!ready) return;
+    const toLogin = () => {
+      if (router.canDismiss()) router.dismissAll();
+      router.replace('/login');
+    };
+    return useAuth.subscribe((s, prev) => {
+      if (prev.token && !s.token) toLogin();
+    });
+  }, [ready]);
+
+  if (!ready) {
     return <SplashScreen />;
   }
 

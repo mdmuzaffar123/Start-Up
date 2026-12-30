@@ -5,7 +5,7 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header, Overline } from '@/components/Screen';
 import { Text, Row } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { services } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 import { inr } from '@/lib/money';
 
 const recent = ['Deep cleaning', 'Geyser repair', 'Sofa shampoo', 'Electrician'];
@@ -17,6 +17,7 @@ const trending = [
 
 export default function Search() {
   const [q, setQ] = useState('');
+  const services = useCatalog((s) => s.services);
   const results = q.trim()
     ? services.filter((s) => (s.name + s.categorySlug).toLowerCase().includes(q.toLowerCase()))
     : services.slice(0, 4);

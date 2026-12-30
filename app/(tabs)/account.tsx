@@ -6,6 +6,7 @@ import { Screen, Overline } from '@/components/Screen';
 import { Text, Card, Row, Avatar, Button } from '@/components/ui';
 import { Icon, IconName } from '@/components/Icon';
 import { useProfile } from '@/store/profile';
+import { useAuth } from '@/store/auth';
 import { useT, useLang, LANGUAGES } from '@/store/i18n';
 
 const stats = [
@@ -114,7 +115,7 @@ export default function Account() {
       <MenuGroup items={g3} t={t} />
 
       <View style={{ paddingHorizontal: space.lg, paddingTop: 4 }}>
-        <Button title={t('acc_logout')} kind="secondary" full style={{ minHeight: 46, borderColor: C.accentEdge }} />
+        <Button title={t('acc_logout')} kind="secondary" full style={{ minHeight: 46, borderColor: C.accentEdge }} onPress={() => useAuth.getState().signOut()} />
         <Text variant="caption" center color={C.hint} style={{ marginTop: 12 }}>Fixora v0.1.0 · Made in Noida</Text>
       </View>
     </Screen>

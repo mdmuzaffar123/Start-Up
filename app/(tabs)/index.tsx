@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Text, Card, Row, Avatar } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { categories, popular, services } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 import { offers, trustPoints } from '@/data/offers';
 import { useProfile } from '@/store/profile';
 import { useT } from '@/store/i18n';
@@ -27,6 +27,9 @@ export default function Home() {
   const t = useT();
   const { initials, photoUri, name, address } = useProfile();
   const firstName = name.trim().split(' ')[0];
+  const categories = useCatalog((s) => s.categories);
+  const services = useCatalog((s) => s.services);
+  const popular = services.filter((s) => s.popular);
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar style="dark" />
