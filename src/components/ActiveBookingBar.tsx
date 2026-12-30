@@ -1,0 +1,101 @@
+import React, { useRef, useEffect } from 'react';
+import { View, Pressable, Animated } from 'react-native';
+import { router, usePathname, useSegments } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { color as C, radius, space } from '@/theme/tokens';
+import { Text } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { useBooking } from '@/store/booking';
+
+// Routes where the floating bar must NOT appear (onboarding, the tracking
+// screen itself, modals, and the rating screen).
+const HIDDEN_ROOTS = new Set([
+  undefined,
+  'login',
+  'otp',
+  'location',
+  'track',
+  'confirmed',
+  'checkout',
+  'rate',
+  'profile-edit',
+]);
+
+const TAB_BAR_HEIGHT = 62;
+
+export function ActiveBookingBar() {
+  const active = useBooking((s) => s.active);
+  const segments = useSegments();
+  usePathname(); // re-render on navigation
+  const insets = useSafeAreaInsets();
+
+  const root = segments[0] as string | undefined;
+  const inTabs = root === '(tabs)';
+
+  if (!active || HIDDEN_ROOTS.has(root)) return null;
+
+  const bottom = (inTabs ? TAB_BAR_HEIGHT : 0) + insets.bottom + (inTabs ? 8 : 16);
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ position: 'absolute', left: 0, right: 0, bottom, paddingHorizontal: space.screen }}
+    >
+      <Pressable
+        onPress={() => router.push('/track')}
+        style={{
+          backgroundColor: C.brandDark,
+          borderRadius: radius.card,
+          padding: 13,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          shadowColor: '#000',
+          shadowOpacity: 0.22,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 10,
+        }}
+      >
+        <View style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
+          <Pulse />
+          <View style={{ width: 38, height: 38, borderRadius: radius.pill, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={active.icon} size={19} color={C.brandMint} />
+          </View>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyStrong" color={C.surface}>{active.pro} is on the way</Text>
+          <Text variant="small" color={C.brandMint}>{active.service} · arriving in {active.etaMin} min</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          <Text variant="smallStrong" color={C.surface}>Track</Text>
+          <Icon name="chevron" size={16} color={C.surface} />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+function Pulse() {
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(a, { toValue: 1, duration: 1800, useNativeDriver: true })
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [a]);
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        width: 38,
+        height: 38,
+        borderRadius: radius.pill,
+        backgroundColor: C.brand,
+        opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }),
+        transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [1, 2.1] }) }],
+      }}
+    />
+  );
+}

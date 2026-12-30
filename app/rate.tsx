@@ -1,0 +1,152 @@
+import React, { useState } from 'react';
+import { View, Pressable, TextInput, ActivityIndicator, Alert } from 'react-native';
+import { router } from 'expo-router';
+import { color as C, radius, space } from '@/theme/tokens';
+import { Screen, Header } from '@/components/Screen';
+import { Text, Card, Row, Button, Avatar } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { downloadInvoice } from '@/lib/invoice';
+import { useBooking } from '@/store/booking';
+
+const WORDS = ['', 'Poor', 'Below par', 'Okay', 'Good', 'Excellent'];
+const TAGS = ['On time', 'Thorough', 'Polite', 'Clean worker', 'Explained the work', 'Carried own tools'];
+const TIPS = ['No tip', '₹30', '₹50', '₹100'];
+
+const INVOICE = {
+  bookingId: 'FIX-2A7K41',
+  date: '31 Dec 2026, 4:12 PM',
+  customerName: 'Aarav Raina',
+  address: 'B-404, Skyline Residency, Sector 62, Noida 201309',
+  lines: [
+    { name: 'Deep cleaning — 2 BHK (Standard)', qty: 1, amount: 2499 },
+    { name: 'Bathroom deep clean', qty: 2, amount: 998 },
+  ],
+  itemTotal: 3497,
+  visitFee: 0,
+  discount: 400,
+  tax: 708,
+  total: 3805,
+  paymentMode: 'UPI — aarav@okaxis',
+};
+
+export default function Rate() {
+  const [rating, setRating] = useState(5);
+  const [tags, setTags] = useState<number[]>([0, 2]);
+  const [tip, setTip] = useState(1);
+  const [busy, setBusy] = useState(false);
+
+  const toggleTag = (i: number) => setTags((t) => (t.includes(i) ? t.filter((x) => x !== i) : [...t, i]));
+
+  const getInvoice = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await downloadInvoice(INVOICE);
+    } catch (e) {
+      Alert.alert(
+        "Couldn't create the invoice",
+        (e instanceof Error ? e.message : 'Something went wrong') +
+          '\n\nPlease try again, or reach us from Help & support.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen
+      edges={['top']}
+      header={<Header title="Rate this visit" />}
+      footer={
+        <Row style={{ gap: 14 }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="small" color={C.muted}>{tip === 0 ? 'No tip added' : `Tip ${TIPS[tip]} will be charged to UPI`}</Text>
+          </View>
+          <Button title="Submit" onPress={() => { useBooking.getState().finish(); router.replace('/(tabs)'); }} />
+        </Row>
+      }
+    >
+      <View style={{ marginHorizontal: space.lg, marginTop: 14, marginBottom: 12, backgroundColor: C.successSoft, borderRadius: radius.card, padding: 15, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <View style={{ width: 38, height: 38, borderRadius: radius.pill, backgroundColor: C.success, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="check" size={19} color={C.surface} strokeWidth={2.4} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyStrong" color={C.successInk}>₹3,805 paid · UPI</Text>
+          <Text variant="caption" color="#2F6B45" style={{ marginTop: 2 }}>FIX-2A7K41 · 31 Dec, 4:12 PM</Text>
+        </View>
+      </View>
+
+      <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12, alignItems: 'center' }}>
+        <Avatar initials="RK" size={56} bg={C.brandSoft} fg={C.brandDark} />
+        <Text variant="h3" style={{ marginTop: 12, marginBottom: 4 }}>How was Rohit?</Text>
+        <Text variant="small" color={C.muted} style={{ marginBottom: 10 }}>Deep cleaning — 2 BHK · 5 hrs 6 min</Text>
+        <Row style={{ gap: 2 }}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Pressable key={n} accessibilityLabel={`Rate ${n} of 5`} onPress={() => setRating(n)} hitSlop={4} style={{ padding: 4 }}>
+              <Icon name="star" size={34} color={n <= rating ? C.warn : '#D7DBD5'} filled={n <= rating} />
+            </Pressable>
+          ))}
+        </Row>
+        <Text variant="smallStrong" color={C.brandDark} style={{ marginTop: 10 }}>{WORDS[rating]}</Text>
+        <View style={{ marginTop: 12, backgroundColor: C.brandTint, borderRadius: radius.md, padding: 11, flexDirection: 'row', gap: 9, alignItems: 'center' }}>
+          <Icon name="sparkle" size={16} color={C.brand} />
+          <Text variant="caption" color={C.brandDark} style={{ flex: 1 }}>
+            Your rating goes to Rohit's performance score — higher-rated pros get more jobs, faster.
+          </Text>
+        </View>
+      </Card>
+
+      <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
+        <Text variant="h3" style={{ marginBottom: 13 }}>What went well?</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {TAGS.map((t, i) => {
+            const on = tags.includes(i);
+            return (
+              <Pressable key={t} onPress={() => toggleTag(i)} style={{ borderWidth: 1.5, borderColor: on ? C.brand : C.borderStrong, backgroundColor: on ? C.brandSoft : C.surface, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 8 }}>
+                <Text variant="small" color={on ? C.brandDark : C.ink2} style={{ fontFamily: 'Inter_500Medium' }}>{t}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <TextInput
+          placeholder="Tell other neighbours what to expect (optional)"
+          placeholderTextColor={C.faint}
+          multiline
+          style={{ marginTop: 14, borderWidth: 1.5, borderColor: C.border, borderRadius: radius.card, padding: 12, fontFamily: 'Inter_400Regular', fontSize: 13.5, color: C.ink, minHeight: 72, textAlignVertical: 'top' }}
+        />
+      </Card>
+
+      <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
+        <Text variant="h3" style={{ marginBottom: 4 }}>Add a tip for the team</Text>
+        <Text variant="small" color={C.muted} style={{ marginBottom: 13 }}>100% of the tip goes to Rohit and Imran.</Text>
+        <Row style={{ gap: 8 }}>
+          {TIPS.map((t, i) => (
+            <Pressable key={t} onPress={() => setTip(i)} style={{ flex: 1, borderWidth: 1.5, borderColor: tip === i ? C.brand : C.borderStrong, backgroundColor: tip === i ? C.brand : C.surface, borderRadius: radius.md, paddingVertical: 11, alignItems: 'center' }}>
+              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, color: tip === i ? C.surface : C.ink2 }}>{t}</Text>
+            </Pressable>
+          ))}
+        </Row>
+      </Card>
+
+      <Card raised style={{ marginHorizontal: space.lg }}>
+        <Row style={{ gap: 12, alignItems: 'center', marginBottom: 13 }}>
+          <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: C.sunken, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="download" size={20} color={C.brandDark} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong">Download your invoice</Text>
+            <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>GST tax invoice (PDF) — keep it for your records.</Text>
+          </View>
+        </Row>
+        <Button
+          title={busy ? 'Preparing…' : 'Download invoice (PDF)'}
+          kind="secondary"
+          full
+          disabled={busy}
+          left={busy ? <ActivityIndicator size="small" color={C.brand} /> : <Icon name="download" size={17} color={C.ink} />}
+          onPress={getInvoice}
+        />
+      </Card>
+    </Screen>
+  );
+}

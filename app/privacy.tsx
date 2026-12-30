@@ -1,0 +1,31 @@
+import React from 'react';
+import { View } from 'react-native';
+import { color as C, space } from '@/theme/tokens';
+import { Screen, Header } from '@/components/Screen';
+import { Text } from '@/components/ui';
+
+const SECTIONS = [
+  { h: 'What we collect', b: 'Your name, phone number, email, service address and booking history. With your permission, device location to find professionals near you and profile photos you upload.' },
+  { h: 'How we use it', b: 'To match you with professionals, process payments, send booking updates, provide support and improve Fixora. We do not sell your personal data.' },
+  { h: 'Location', b: 'Location is used only while you are arranging or tracking a booking. You can switch to entering your address manually at any time.' },
+  { h: 'Sharing', b: 'We share only what a professional needs to reach you — your name, address and phone for an active job. Payment details are handled by secured payment partners.' },
+  { h: 'Your choices', b: 'You can edit your profile, remove saved addresses, and request deletion of your account and data from Help & support.' },
+  { h: 'Security', b: 'Data is encrypted in transit. Start OTPs ensure work begins only with your consent. Never share an OTP before the professional arrives.' },
+];
+
+export default function Privacy() {
+  return (
+    <Screen edges={['top']} header={<Header title="Privacy Policy" />}>
+      <View style={{ paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 32 }}>
+        <Text variant="small" color={C.muted} style={{ marginBottom: 18 }}>Last updated 31 December 2026</Text>
+        {SECTIONS.map((s) => (
+          <View key={s.h} style={{ marginBottom: 18 }}>
+            <Text variant="bodyStrong" style={{ marginBottom: 6 }}>{s.h}</Text>
+            <Text variant="small" color={C.ink2} style={{ lineHeight: 21 }}>{s.b}</Text>
+          </View>
+        ))}
+        <Text variant="caption" color={C.hint}>This policy is a product placeholder for the Fixora prototype and is not legal advice.</Text>
+      </View>
+    </Screen>
+  );
+}
