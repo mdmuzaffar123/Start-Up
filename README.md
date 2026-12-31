@@ -6,11 +6,11 @@ An India-first home-services marketplace: book cleaning, plumbing, AC repair, sa
 | --- | --- | --- |
 | [`fixora-app/`](fixora-app/) | Customer + partner mobile app (Expo, React Native, TypeScript) | [App README](fixora-app/README.md) |
 | [`fixora-backend/`](fixora-backend/) | API: login, catalog, bookings, payments, wallet, tracking, the assistant, the partner app and sample data (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
-| [`fixora-admin/`](fixora-admin/) | Admin website: income, bookings, customers, workers and support (React, TypeScript) | [Admin README](fixora-admin/README.md) |
+| [`fixora-admin/`](fixora-admin/) | Admin website: income, bookings, customers, workers, services, prices and support (React, TypeScript) | [Admin README](fixora-admin/README.md) |
 
 ## Run both locally
 
-You need **Python 3.11+**, **Node.js** and **Expo Go** on your phone. First get the code:
+You need **Python 3.12+**, **Node.js** and **Expo Go** on your phone. First get the code:
 
 ```bash
 git clone https://github.com/mdmuzaffar123/Start-Up.git

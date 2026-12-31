@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useCatalog } from '@/store/catalog';
+import { notify } from '@/lib/dialog';
 import { GST_PERCENT, VISIT_FEE } from '@/lib/money';
 
 /** `pkg` is the chosen package's name, or null for a service without packages. */
@@ -45,6 +46,15 @@ export const useCart = create<CartState>((set) => ({
   applyCoupon: (code) => set({ coupon: code }),
   clear: () => set({ lines: [], coupon: null }),
 }));
+
+// Something in the cart may stop being offered while the app is open.
+useCatalog.subscribe(({ serviceById, packagesFor }) => {
+  const { lines } = useCart.getState();
+  const left = lines.filter((l) => serviceById(l.id) && (packagesFor(l.id).length ? packagesFor(l.id).some((p) => p.name === l.pkg) : l.pkg === null));
+  if (left.length === lines.length) return;
+  useCart.setState({ lines: left });
+  notify('Your cart changed', 'Something in it is no longer available, so we took it out.');
+});
 
 export type Bill = {
   count: number;

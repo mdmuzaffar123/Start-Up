@@ -12,8 +12,9 @@ class Category(Base):
     label: Mapped[str] = mapped_column(String(60))
     icon: Mapped[str] = mapped_column(String(40))
     tint: Mapped[str] = mapped_column(String(20))
-    image: Mapped[str | None] = mapped_column(String(300), nullable=True)  # admin-set tile image
+    image: Mapped[str | None] = mapped_column(String(300), nullable=True)  # "/photos/….jpg"; null: the app's own
     sort: Mapped[int] = mapped_column(Integer, default=0)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)  # from customers
 
 
 class Service(Base):
@@ -32,4 +33,7 @@ class Service(Base):
     duration_label: Mapped[str] = mapped_column(String(40), default="")
     popular: Mapped[bool] = mapped_column(Boolean, default=False)
     included: Mapped[list] = mapped_column(JSON, default=list)   # list[str]
-    packages: Mapped[list] = mapped_column(JSON, default=list)   # list[{name,desc,price}]
+    packages: Mapped[list] = mapped_column(JSON, default=list)   # list[{name,desc,price}]; `price` is the first one's
+    image: Mapped[str | None] = mapped_column(String(300), nullable=True)  # like a category's
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)  # from customers

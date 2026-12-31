@@ -58,9 +58,18 @@ export type WorkerDetail = WorkerRow & {
 };
 
 export type LogRow = { id: number; admin: string; action: string; link: string; createdAt: string };
-export type Category = { slug: string; label: string };
 export type Support = {
   helpers: { id: number; name: string; phone: string; worksWith: string; partnerId: number }[];
   tickets: (Ticket & { bookingCode: string | null; phone: string; name: string; userId: number; fromWorker: boolean })[];
   refunds: { ref: string; amount: number; status: string; providerPayment: string | null }[];
 };
+
+export type AdminService = {
+  id: string; categorySlug: string; name: string; meta: string; durationLabel: string; price: number; strike: number | null; rating: number; reviews: string;
+  popular: boolean; included: string[]; packages: { name: string; desc: string; price: number }[]; image: string | null; hidden: boolean;
+  builtIn: boolean; // came with the app, which has a photo for it
+  jobs: number;
+};
+export type AdminCategory = { slug: string; label: string; icon: string; tint: string; image: string | null; hidden: boolean; builtIn: boolean; workers: number };
+export type Rules = { visitFee: number; gstPercent: number; platformFeePercent: number };
+export type CatalogData = { categories: AdminCategory[]; services: AdminService[]; rules: Rules };

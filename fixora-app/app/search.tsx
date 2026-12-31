@@ -6,7 +6,6 @@ import { goBack, Screen, Overline } from '@/components/Screen';
 import { Text, Row } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { ServiceFacts, ServicePhoto } from '@/components/Service';
-import { popularServices } from '@/data/home';
 import { useCatalog } from '@/store/catalog';
 import { inr } from '@/lib/money';
 
@@ -21,7 +20,7 @@ export default function Search() {
         const about = [s.name, s.meta, categories.find((c) => c.slug === s.categorySlug)?.label, ...s.included].join(' ').toLowerCase();
         return words.every((w) => about.includes(w));
       })
-    : services.filter((s) => popularServices.includes(s.id));
+    : services.filter((s) => s.popular);
 
   return (
     <Screen

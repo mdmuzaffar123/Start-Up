@@ -3,22 +3,33 @@ import { View, Pressable, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { color as C, radius } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
-import { Text, Row } from '@/components/ui';
+import { Text, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { ServiceRow } from '@/components/Service';
+import type { Category } from '@/data/catalog';
 import { servicePhoto } from '@/data/photos';
 import { useCatalog } from '@/store/catalog';
 import { useCart, computeBill } from '@/store/cart';
 import { useIsPlus } from '@/store/account';
 import { inr } from '@/lib/money';
 
-export default function Category() {
+export default function CategoryPage() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const categories = useCatalog((s) => s.categories);
+  const cat = categories.find((c) => c.slug === slug);
+  if (cat) return <Services cat={cat} />;
+  return (
+    <Screen header={<Header title="Service" />} contentStyle={{ padding: 40, gap: 18, alignItems: 'center' }}>
+      <Text variant="body" center color={C.muted}>This service isn't available right now.</Text>
+      <Button title="See all services" onPress={() => router.replace('/services')} />
+    </Screen>
+  );
+}
+
+function Services({ cat }: { cat: Category }) {
   const services = useCatalog((s) => s.services);
-  const cat = categories.find((c) => c.slug === slug) ?? categories[0];
   const list = services.filter((s) => s.categorySlug === cat.slug);
-  const photo = list[0] && servicePhoto(list[0].id);
+  const photo = cat.image ? { uri: cat.image } : list[0] && servicePhoto(list[0]);
   const { lines, coupon } = useCart();
   const isPlus = useIsPlus();
   const bill = computeBill(lines, coupon, isPlus);

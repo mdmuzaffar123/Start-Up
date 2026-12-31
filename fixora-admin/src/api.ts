@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { Category } from './types';
+import type { CatalogData } from './types';
 
 export const DEMO = import.meta.env.MODE === 'demo';
 const HOST = location.hostname === 'localhost' ? '127.0.0.1' : location.hostname;
@@ -47,13 +47,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, { body, as = token.get(), signal }: { body?: object; as?: string | null; signal?: AbortSignal } = {}): Promise<T> {
+export async function request<T>(path: string, { body, as = token.get(), signal }: { body?: object | Blob; as?: string | null; signal?: AbortSignal } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(API + path, {
       method: body ? 'POST' : 'GET',
-      headers: { ...(body && { 'Content-Type': 'application/json' }), ...(as && { Authorization: `Bearer ${as}` }) },
-      body: body && JSON.stringify(body),
+      headers: { ...(body && { 'Content-Type': body instanceof Blob ? body.type : 'application/json' }), ...(as && { Authorization: `Bearer ${as}` }) },
+      body: body instanceof Blob ? body : body && JSON.stringify(body),
       signal,
     });
   } catch (e) {
@@ -116,12 +116,12 @@ export function useChange() {
   return { run, busy };
 }
 
-const categories = store<Category[]>([]);
+/** Photos are sent on their own; what comes back is saved with the service or category. */
+export const uploadPhoto = async (photo: Blob) => (await request<{ path: string }>(admin('/photos'), { body: photo })).path;
+export const photoUrl = (path: string) => API + path;
+
 /** "ac" as "AC & appliance". */
 export function useTradeNames() {
-  const list = categories.use();
-  useEffect(() => {
-    if (!categories.get().length) request<Category[]>('/catalog/categories').then(categories.set, () => {});
-  }, []);
-  return (slugs: string[]) => slugs.map((s) => list.find((c) => c.slug === s)?.label ?? s).join(', ');
+  const { data } = useLoad<CatalogData>('/catalog');
+  return (slugs: string[]) => slugs.map((s) => data?.categories.find((c) => c.slug === s)?.label ?? s).join(', ');
 }

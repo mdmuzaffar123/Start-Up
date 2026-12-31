@@ -15,6 +15,7 @@ from app.schemas.booking import BookingIn, BookingItemIn, BookingOut, RatingIn, 
 from app.services import bookings, payments, wallet
 from app.services.jobs import stamp
 from app.services.notify import notify
+from app.services.offer import on_offer
 from app.services.pricing import FIRST_BOOKING_COUPON, compute_bill, partner_payout
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
@@ -39,7 +40,7 @@ def _own_booking(code: str, user: User = Depends(get_current_user), db: Session 
 
 
 def _priced_item(line: BookingItemIn, db: Session) -> BookingItem:
-    service = db.get(Service, line.service_id)
+    service = db.scalars(select(Service).where(Service.id == line.service_id, on_offer())).first()
     if not service:
         raise _bad("A service in your cart is no longer available")
     price = service.price

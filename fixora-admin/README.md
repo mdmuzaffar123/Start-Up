@@ -1,6 +1,6 @@
 # Fixora Admin
 
-The website for running Fixora: income, bookings, customers, workers and support.
+The website for running Fixora: income, bookings, customers, workers, support, and the services, prices and photos in the app.
 It uses the same backend and database as the app.
 
 First set up the backend ([Backend README](../fixora-backend/README.md)), then run `npm install` here once.
@@ -35,6 +35,17 @@ Only numbers in `ADMIN_PHONES` get in. The server checks this on every request.
 
 Changes compare with the same number of days just before. For today, that is yesterday up to the same time.
 
+## Services, prices and photos
+
+- Changes show in the app the next time someone opens it, or comes back to it after a minute. Bookings already made keep their price.
+- Nothing is deleted. **Hide** takes a service or a whole category out of the app, and you can show it again at any time.
+- Photos are made smaller in your browser and saved in the database. Use only photos you took or are allowed to use.
+- Only use an old, crossed-out price that you really charged before.
+- A new category has no workers at first: approve someone who chose it as a skill, or nobody can take its bookings.
+
+The visit fee, GST and Fixora's share are still set in `fixora-backend/app/services/pricing.py`, and offers and the home page's banners in
+the app's code.
+
 ## Put it online
 
 [`render.yaml`](../render.yaml) includes this website. Render asks for two addresses:
@@ -51,4 +62,5 @@ If you add or change `VITE_API_URL` later, deploy fixora-admin again: it is read
 
 - `npm run check` checks the types; `npm run build` makes the files for a server in `dist/`.
 - `src/charts.tsx` draws the charts, `src/pages/` has one file per page, `src/types.ts` mirrors the backend's schemas.
-- The backend side is `app/api/routes/crm.py` and `app/services/stats.py`. Every change made here is written to `admin_log`.
+- `src/appIcons.tsx` copies the app's icons and colours, and `public/photos/` the photos that come with the app: change them together.
+- The backend side is `app/api/routes/crm.py`, `admin_catalog.py` and `photos.py`, and `app/services/stats.py`. Every change made here is written to `admin_log`.

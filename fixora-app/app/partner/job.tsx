@@ -14,7 +14,7 @@ import { inr } from '@/lib/money';
 /** An open job, before accepting it. */
 export default function PartnerJob() {
   const { code } = useLocalSearchParams<{ code: string }>();
-  const serviceById = useCatalog((s) => s.serviceById);
+  const serviceById = useCatalog((s) => s.anyServiceById);
   const p = useP();
   const [busy, setBusy] = useState(false);
   // Keep showing the job we opened, even if a refresh drops it from the list.

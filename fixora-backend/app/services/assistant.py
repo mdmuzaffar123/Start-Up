@@ -19,6 +19,7 @@ from app.models.payment import Payment
 from app.models.user import User
 from app.schemas.assistant import AnswerOut, AskIn, Button, Command
 from app.services import bookings, payments, wallet
+from app.services.offer import on_offer
 from app.services.pricing import COUPON_MAX, COUPON_PERCENT, FIRST_BOOKING_COUPON, PLUS_PERCENT, VISIT_FEE, compute_bill
 from app.services.slots import IST, open_slots, starts_at
 from app.services.support import open_ticket
@@ -341,9 +342,11 @@ def _hello(db: Session, user: User | None) -> AnswerOut:
 
 
 def _services(db: Session, user: User | None, q: str) -> AnswerOut | None:
-    everything = list(db.scalars(select(Service)))
+    everything = list(db.scalars(select(Service).where(on_offer()).order_by(Service.sort)))
     found = [s for s in everything if _says(q, SERVICE_WORDS.get(s.id) or (s.name.lower(),))]
-    slugs = [slug for slug, words in CATEGORY_WORDS.items() if _says(q, words)]
+    # A category added on the admin website goes by its name.
+    offered = db.scalars(select(Category).where(Category.hidden.is_(False)).order_by(Category.sort))
+    slugs = [c.slug for c in offered if _says(q, CATEGORY_WORDS.get(c.slug) or (c.label.lower(),))]
     if not found:
         found = [s for s in everything if s.category_slug in slugs and s.id != "ac-service"]
     if len(found) == 1:

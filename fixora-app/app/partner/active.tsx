@@ -52,7 +52,7 @@ function Steps({ now }: { now: number }) {
 function ActiveJob({ job }: { job: MyJob }) {
   const p = useP();
   const { release, setOff, start, complete, rateCustomer } = usePartner();
-  const serviceById = useCatalog((s) => s.serviceById);
+  const serviceById = useCatalog((s) => s.anyServiceById);
   const [busy, setBusy] = useState(false);
   const [startCode, setStartCode] = useState('');
   const [done, setDone] = useState<string[]>([]);

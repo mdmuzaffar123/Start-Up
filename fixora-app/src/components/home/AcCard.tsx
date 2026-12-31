@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { router } from 'expo-router';
 import { color as C, font, radius, space } from '@/theme/tokens';
 import { Text, Row } from '@/components/ui';
-import { photos } from '@/data/photos';
+import { servicePhoto } from '@/data/photos';
 import type { Service } from '@/data/catalog';
 import { inr } from '@/lib/money';
 import { useLoop } from '@/lib/useLoop';
@@ -15,7 +15,7 @@ const FLOW = Easing.inOut(Easing.quad);
 export function AcCard({ service, width, playing }: { service: Service; width: number; playing: boolean }) {
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/service/${service.id}`)} style={{ marginHorizontal: space.screen, borderRadius: radius.sheet, backgroundColor: '#DCEBF0', overflow: 'hidden' }}>
-      <Image source={photos['ac-service']} style={{ width: '100%', height: 210 }} resizeMode="cover" accessible={false} />
+      <Image source={servicePhoto(service)} style={{ width: '100%', height: 210 }} resizeMode="cover" accessible={false} />
       <View pointerEvents="none" style={{ position: 'absolute', left: width * 0.16, right: width * 0.16, top: 118, height: 104, overflow: 'hidden' }}>
         {[0, 1, 2].map((i) => <Air key={i} delay={i * 900} on={playing} />)}
       </View>

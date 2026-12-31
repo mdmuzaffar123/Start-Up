@@ -6,10 +6,7 @@ export type Category = {
   label: string;
   icon: IconName;
   tint: TintName;
-  /**
-   * Category tile image, set by the admin panel (remote URL).
-   * When empty the Home screen falls back to the themed icon tile.
-   */
+  /** A photo's address, if one was uploaded on the admin website. Otherwise the app's own photo is used. */
   image?: string;
 };
 
@@ -39,6 +36,8 @@ export type Service = {
   durationLabel: string;
   popular?: boolean;
   included: string[];
+  /** Like a category's. */
+  image?: string;
 };
 
 /** The same list as the server's (fixora-backend/app/db/seed.py), for when it can't be reached. */
@@ -69,6 +68,7 @@ export const services: Service[] = [
     icon: 'broom',
     tint: 'pest',
     durationLabel: '60–75 min',
+    popular: true,
     included: ['Floor, wall tile and grout descaling', 'WC, washbasin and fittings sanitised', 'Exhaust fan and mirror polish'],
   },
   {
@@ -82,6 +82,7 @@ export const services: Service[] = [
     icon: 'sofa',
     tint: 'carp',
     durationLabel: '90 min',
+    popular: true,
     included: ['Foam shampoo of all seats and cushions', 'Vacuum extraction of dirt and mites', 'Fabric-safe deodorise'],
   },
   {
@@ -95,6 +96,7 @@ export const services: Service[] = [
     icon: 'ac',
     tint: 'ac',
     durationLabel: '2–3 hrs',
+    popular: true,
     included: ['Platform, tiles and cabinet degrease', 'Chimney filter and hood wash', 'Sink and drain descale'],
   },
   {

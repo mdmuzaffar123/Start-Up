@@ -11,7 +11,7 @@ import { AcCard } from '@/components/home/AcCard';
 import { Banner } from '@/components/home/Banner';
 import { Spotlight, Upgrades } from '@/components/home/Carousel';
 import { Skyline } from '@/components/home/Skyline';
-import { heroCards, newServices, occasionFor, popularServices, spotlight, trustPoints, upgrades } from '@/data/home';
+import { heroCards, newServices, occasionFor, spotlight, trustPoints, upgrades } from '@/data/home';
 import { categoryPhoto, photos, servicePhoto } from '@/data/photos';
 import type { Service } from '@/data/catalog';
 import { useCatalog } from '@/store/catalog';
@@ -44,7 +44,12 @@ export default function Home() {
   const bookedIds = (bookings ?? []).filter((b) => b.status === 'completed').flatMap((b) => b.items.map((i) => i.serviceId));
   const bookedBefore = pick([...new Set(bookedIds)]).slice(0, 6);
   const ac = services.find((s) => s.id === 'ac-service');
-  const slides = account?.plusUntil ? spotlight.filter((s) => s.href !== '/(tabs)/plus') : spotlight;
+  // Cards for something that was hidden on the admin website would lead nowhere.
+  const offered = ({ href }: { href: Href }) => {
+    const [, kind, id] = String(href).split('/');
+    return kind === 'service' ? services.some((s) => s.id === id) : kind === 'category' ? categories.some((c) => c.slug === id) : true;
+  };
+  const slides = spotlight.filter((s) => offered(s) && !(account?.plusUntil && s.href === '/(tabs)/plus'));
 
   // --- Header: the address row leaves with the page, the search bar stays.
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -87,7 +92,7 @@ export default function Home() {
           <View style={{ position: 'absolute', top: -800, left: 0, right: 0, height: 801, backgroundColor: C.brandDark }} />
           <Banner occasion={occasion} width={width} playing={focused && overHero} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 10, paddingTop: 16 }}>
-            {heroCards.map((c) => (
+            {heroCards.filter(offered).map((c) => (
               <PhotoTile key={c.label} label={c.label} source={photos[c.photo]} href={c.href} size={112} light />
             ))}
           </ScrollView>
@@ -96,7 +101,7 @@ export default function Home() {
         <View style={{ gap: 34 }}>
           <View style={{ paddingHorizontal: space.screen - 5, flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
             {categories.slice(0, 7).map((c) => (
-              <GridTile key={c.slug} label={c.label} href={`/category/${c.slug}`} source={c.image ? { uri: c.image } : categoryPhoto(c.slug)}>
+              <GridTile key={c.slug} label={c.label} href={`/category/${c.slug}`} source={categoryPhoto(c)}>
                 <Icon name={c.icon} size={28} color={C.tint[c.tint].fg} strokeWidth={1.7} />
               </GridTile>
             ))}
@@ -115,18 +120,18 @@ export default function Home() {
           <View>
             <SectionTitle title="New and noteworthy" more="/services" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 12 }}>
-              {pick(newServices).map((s) => <PhotoTile key={s.id} label={s.name} source={servicePhoto(s.id)} href={`/service/${s.id}`} size={132} />)}
+              {pick(newServices).map((s) => <PhotoTile key={s.id} label={s.name} source={servicePhoto(s)} href={`/service/${s.id}`} size={132} />)}
             </ScrollView>
           </View>
 
-          <ServiceShelf title="Popular services" note="A good place to start" services={pick(popularServices)} />
+          <ServiceShelf title="Popular services" note="A good place to start" services={services.filter((s) => s.popular)} />
           {bookedBefore.length > 0 && <ServiceShelf title="Book again" note="Services you've had before" services={bookedBefore} />}
           {!!ac && <AcCard service={ac} width={width} playing={focused} />}
           <ServiceShelf title="Salon at home" note="Relax, we'll come to you" more="/category/salon" services={inCategory('salon')} />
 
           <View>
             <SectionTitle title="Home upgrades" note="Bigger jobs, one fixed price" />
-            <Upgrades cards={upgrades} width={width} priceOf={(c) => services.find((s: Service) => c.href === `/service/${s.id}`)?.price} />
+            <Upgrades cards={upgrades.filter(offered)} width={width} priceOf={(c) => services.find((s: Service) => c.href === `/service/${s.id}`)?.price} />
           </View>
 
           <ServiceShelf title="Quick home repairs" note="Taps, switches, drilling and more" more="/services" services={pick(['tap-leak', 'switch-socket', 'drill-hang', 'fan-install', 'drain-block'])} />

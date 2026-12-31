@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
@@ -13,11 +13,12 @@ const openService = (id: string) => router.push(`/service/${id}`);
 
 /** The service's photo, or its icon on a tint if there is no photo. Give it a size through `style`. */
 export function ServicePhoto({ service, style }: { service: Service; style?: StyleProp<ViewStyle> }) {
-  const photo = servicePhoto(service.id);
+  const photo = servicePhoto(service);
+  const [failed, setFailed] = useState<string>(); // an uploaded photo that couldn't be loaded
   return (
     <View style={[{ backgroundColor: C.tint[service.tint].bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
-      {photo
-        ? <Image source={photo} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessible={false} />
+      {photo && !(service.image && failed === service.image)
+        ? <Image source={photo} onError={() => setFailed(service.image)} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessible={false} />
         : <Icon name={service.icon} size={28} color={C.tint[service.tint].fg} strokeWidth={1.5} />}
     </View>
   );

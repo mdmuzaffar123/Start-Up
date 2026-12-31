@@ -11,6 +11,7 @@ const PATHS = {
   bookings: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM4 10h16M8 3v4M16 3v4M8.5 15l2.2 2.2L15.5 13',
   customers: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.4-3.6 3-5.5 6.5-5.5s6.1 1.9 6.5 5.5M16 5a3.3 3.3 0 0 1 0 6.2M18.5 15c1.8.8 2.8 2.5 3 5',
   workers: 'M14.5 6.5a4.5 4.5 0 0 1 5.8-1.3l-2.9 2.9 1.5 1.5 2.9-2.9a4.5 4.5 0 0 1-6 5.7L8 20.2a2.1 2.1 0 0 1-3-3l7.8-7.8a4.5 4.5 0 0 1 1.7-2.9Z',
+  services: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
   support: 'M4 5h16v11H9.5L5 20v-4H4V5ZM8 9.5h8M8 12.5h5',
   activity: 'M12 21a9 9 0 1 0-8.5-6M3 20v-5h5M12 7.5V12l3 2',
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4',
@@ -99,9 +100,16 @@ export function Modal({ title, side, onClose, children }: { title: ReactNode; si
     if (!d.open) d.showModal();
     return () => d.close();
   }, []);
+  // Browsers close a dialog on repeated Esc even when it wants to ask something first: open it again and ask.
+  const closed = () => {
+    if (!ref.current || ref.current.open) return;
+    ref.current.showModal();
+    onClose();
+  };
   return (
     <dialog
       ref={ref}
+      onClose={closed}
       className={side ? 'side' : ''}
       aria-labelledby={id}
       onCancel={(e) => (e.preventDefault(), onClose())}

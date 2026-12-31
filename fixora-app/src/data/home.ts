@@ -37,9 +37,8 @@ export const spotlight: Slide[] = [
   { eyebrow: 'Refer & earn', title: '₹150 for you and a friend', cta: 'Invite', photo: 'couple', bg: C.accentSoft, href: '/refer' },
 ];
 
-/** Service ids. */
+/** Service ids. Popular services are chosen on the admin website. */
 export const newServices = ['washing-machine', 'party-makeup', 'waterproofing', 'furniture-assembly', 'mosquito', 'light-install'];
-export const popularServices = ['deep-2bhk', 'ac-service', 'tap-leak', 'bathroom', 'kitchen', 'sofa'];
 
 export type Upgrade = { title: string; note: string; photo: PhotoName; name: string; detail: string; href: Href };
 
