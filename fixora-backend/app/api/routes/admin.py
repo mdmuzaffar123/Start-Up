@@ -42,7 +42,7 @@ def overview(db: Session = Depends(get_db)):
         return db.scalar(select(func.count()).select_from(model).where(*where))
 
     tickets = db.execute(
-        select(Ticket, User.phone, User.name).join(User, User.id == Ticket.user_id)
+        select(Ticket, User.phone, User.login_email, User.name).join(User, User.id == Ticket.user_id)
         .order_by(Ticket.status.desc(), Ticket.id.desc()).limit(100)
     )
     return AdminOut(
@@ -56,8 +56,8 @@ def overview(db: Session = Depends(get_db)):
         bookings=[AdminBooking.model_validate(b) for b in db.scalars(select(Booking).order_by(Booking.id.desc()).limit(100))],
         tickets=[
             AdminTicket(id=t.id, topic=t.topic, message=t.message, booking_code=t.booking_code, status=t.status,
-                        reply=t.reply, phone=phone, name=name)
-            for t, phone, name in tickets
+                        reply=t.reply, phone=phone or email or "", name=name)
+            for t, phone, email, name in tickets
         ],
         refunds=[AdminRefund.model_validate(p) for p in db.scalars(select(Payment).where(Payment.status == "refund_due"))],
     )

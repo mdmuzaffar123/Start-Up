@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { fetchMe, formatPhone, type AuthUser, type SentOtp } from '@/lib/auth';
+import { fetchMe, formatPhone, type AuthUser, type Contact, type SentOtp } from '@/lib/auth';
 import { ApiError, request } from '@/lib/client';
 import { clearSession, loadSession, saveSession } from '@/lib/session';
 import { useProfile } from '@/store/profile';
@@ -7,14 +7,14 @@ import { useProfile } from '@/store/profile';
 type AuthState = {
   token: string | null;
   user: AuthUser | null;
-  /** E.164 phone currently being verified, e.g. +919876543210 */
-  phone: string;
+  /** Where the last code went: what is being checked now. */
+  to: Contact | null;
   /** How the code was sent; null when logged out or in the offline demo. */
   sent: SentOtp | null;
   /** True when the backend was unreachable and we fell back to local demo mode. */
   offline: boolean;
   /** A code is on its way. Without `sent`, this is the offline demo. */
-  setPending: (phone: string, sent: SentOtp | null) => void;
+  setPending: (to: Contact, sent: SentOtp | null) => void;
   /** Log in. Saved on the device, except for the fake offline-demo session. */
   setSession: (token: string, user: AuthUser) => void;
   /**
@@ -29,11 +29,11 @@ type AuthState = {
 
 const RESTORE_WAIT_MS = 2500;
 
-const LOGGED_OUT = { token: null, user: null, phone: '', sent: null, offline: false };
+const LOGGED_OUT = { token: null, user: null, to: null, sent: null, offline: false };
 
 export const useAuth = create<AuthState>((set, get) => ({
   ...LOGGED_OUT,
-  setPending: (phone, sent) => set({ phone, sent, offline: !sent }),
+  setPending: (to, sent) => set({ to, sent, offline: !sent }),
   setSession: (token, user) => {
     set({ token, user, sent: null });
     useProfile.getState().update({ phone: formatPhone(user.phone), name: user.name, email: user.email });

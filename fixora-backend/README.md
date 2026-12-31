@@ -36,8 +36,11 @@ The first run creates the SQLite database `fixora.db` and seeds the catalog.
 | Method | Path | What |
 | --- | --- | --- |
 | GET | `/health` | Health check |
-| POST | `/auth/request-otp` | Send an OTP to a phone (dev: returns the code) |
+| GET | `/auth/methods` | Which logins this server offers besides phone |
+| POST | `/auth/request-otp` | Send an OTP to a phone or email (dev: returns the code) |
 | POST | `/auth/verify-otp` | Verify OTP → returns a JWT + user |
+| POST | `/auth/link` | Add a phone number or email to my account |
+| POST | `/auth/social/start`, `/auth/social/finish` | Continue with Google or Apple |
 | GET | `/auth/me` | Current user (needs `Authorization: Bearer <token>`) |
 | GET | `/catalog/categories` | All service categories |
 | GET | `/catalog/services?category=cleaning` | Services (optionally by category) |
@@ -61,20 +64,27 @@ The first run creates the SQLite database `fixora.db` and seeds the catalog.
 | POST | `/partner/jobs/{code}/set-off` | On the way (on the day of the visit; any day in dev) |
 | POST | `/partner/jobs/{code}/start` | Start, with the customer's 4-digit code |
 | POST | `/partner/jobs/{code}/complete` | Finish, and say whether the customer paid |
+| POST | `/partner/jobs/{code}/rate-customer` | After the job, give the customer 1–5 stars |
 | POST | `/partner/location` | Share my position (used for distance, and shown to a customer while I'm on the way) |
 | GET | `/partner/earnings` | Earnings, and what is owed to Fixora |
 | POST | `/partner/dev-approve` | `ENV=dev` only: approve my own registration |
-| POST | `/payments` | Pay for a booking, tip, wallet top-up or Plus, online or from the wallet |
+| POST | `/payments` | Pay for a booking, tip, wallet top-up, gift card or Plus, online or from the wallet |
 | POST | `/payments/{ref}/check` | Ask Razorpay whether a payment went through |
 | POST | `/payments/razorpay-webhook` | Razorpay tells us about a payment |
-| GET | `/account` | Wallet, Plus membership, referral code, unread count |
+| GET | `/account` | Wallet, Plus membership, referral code, unread count, my rating |
+| PATCH | `/account/settings` | Ways I don't want offers |
+| GET | `/account/data` | A copy of everything held about me |
+| POST | `/account/delete` | Delete my account; bookings and payments stay without my name |
+| GET | `/gift-cards` | Gift cards I bought |
+| POST | `/gift-cards/redeem` | Put a gift card's money in my wallet |
 | POST | `/account/referral` | Enter a friend's code |
 | GET | `/notifications` | My notifications |
 | POST | `/notifications/read` | Mark them read |
 | GET, POST | `/support` | My support requests; send one |
+| POST | `/assistant` | Ask the assistant; works logged out too |
 | GET | `/admin` | Admin page (see below) |
 
-Everything except health, catalog, OTP and the webhook needs `Authorization: Bearer <token>`.
+Everything except health, catalog, logging in, the assistant and the webhook needs `Authorization: Bearer <token>`.
 
 `paymentStatus` is `due`, `paid` (online or wallet), `collected` (the worker took the money) or `refunded`.
 The server never takes the app's word that an online payment worked: it always asks Razorpay.
@@ -89,6 +99,8 @@ Create a **Verify** service, then set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` 
 `SMS_DAILY_LIMIT` (100) caps what the whole app can send in a day, WhatsApp included.
 
 **WhatsApp codes: Meta.** Cheaper than SMS, and free for a few test numbers. See [WhatsApp login codes](#whatsapp-login-codes).
+
+**Email codes and Google login.** See [Email and Google login](#email-and-google-login).
 
 **Payments: Razorpay.** [Test mode](https://razorpay.com/docs/payments/dashboard/test-live-modes) is free, needs no
 KYC and moves no real money. Generate test keys and set `RAZORPAY_KEY_ID` (`rzp_test_...`) and
@@ -129,6 +141,32 @@ and `business_management`. If it has an end date, replace it before then.
 To message everyone, add a real phone number in Meta, one that isn't already used in the WhatsApp app, and a payment
 method. Meta then [charges for each delivered code](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 
+## Email and Google login
+In development both work without keys: the app shows the email code, and the Google and Apple buttons open a test page
+marked as a test. A live server shows a button only when it really works.
+
+**Email codes: Brevo**
+1. Make a free account at [brevo.com](https://www.brevo.com), then add and confirm a sender address.
+2. Create an API key in its settings.
+3. Set `BREVO_API_KEY` and `EMAIL_FROM` (the confirmed address), then restart. `EMAIL_DAILY_LIMIT` (250) keeps the app
+   under the free plan's 300 emails a day.
+
+**Google.** Put the server online first: Google won't send people back to a home network address.
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create a project and an **OAuth client ID** of type **Web application**.
+2. Add this authorised redirect URI, with your own server's address: `https://<your-service>.onrender.com/auth/google/callback`
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+The live server sends people back to `fixora://`, which only an installed build of the app opens. Expo Go can't.
+
+**Apple** isn't built beyond the test page. It needs Apple's paid developer account.
+
+An account made by email or Google adds a phone number the first time it books, so the professional can call.
+
+## Assistant
+Set rules in `app/services/assistant.py`, not a paid AI service. It understands common questions in English, Hindi and
+Hinglish, answers from the person's live bookings and payments, and can move or cancel a booking after asking. It
+offers to send anything else to the support team.
+
 ## Admin page
 Set `ADMIN_PHONES` to your number, like `+919876543210`, restart, and open `/admin` on the server. Log in with that
 number to approve workers, answer support requests, see bookings and retry failed refunds.
@@ -155,9 +193,9 @@ app/
   schemas/             Pydantic request/response shapes
   api/
     deps.py            get_db, get_current_user
-    routes/            health, auth, catalog, bookings, addresses, partner, payments, account, admin
+    routes/            health, auth, catalog, bookings, addresses, partner, payments, account, assistant, admin
   services/            pricing and bookable slots (both mirrored in the app), job status changes,
-                       payments, wallet, login codes (SMS, WhatsApp), distances, notifications
+                       payments, wallet, login (SMS, WhatsApp, email, Google), the assistant, distances, notifications
   admin.py             approve or reject workers from the command line
   db/                  run migrations, seed the catalog (matches the app's mock data)
 migrations/            database changes, in order
@@ -185,7 +223,7 @@ To run the tests on PostgreSQL too, set `TEST_DATABASE_URL` to an **empty, throw
 
 After that, every push to `main` that changes this folder goes live.
 
-**Nobody can log in on the live server until you connect WhatsApp or SMS, or set up demo numbers** (see
+**Nobody can log in on the live server until you connect WhatsApp, SMS, email or Google, or set up demo numbers** (see
 [Free accounts](#free-accounts)). It never shows codes the way development does. Don't set `ENV=dev` there to get around that: anyone could then log in as any number.
 
 | | Free (in `render.yaml` now) | Smallest paid |

@@ -9,7 +9,7 @@ export type IconName =
   | 'broom' | 'wrench' | 'bolt' | 'ac' | 'hammer' | 'roller' | 'bug' | 'scissors'
   | 'truck' | 'tap' | 'sofa'
   | 'sparkle' | 'download' | 'copy' | 'edit' | 'rupee' | 'bank' | 'headset'
-  | 'bookmark' | 'globe' | 'doc' | 'lock';
+  | 'bookmark' | 'globe' | 'doc' | 'lock' | 'mail' | 'gear';
 
 type Props = {
   name: IconName;
@@ -33,6 +33,7 @@ export function Icon({
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       {name === 'back' && <Path d="M19 12H5m6 6-6-6 6-6" {...s} />}
       {name === 'chevron' && <Path d="m9 6 6 6-6 6" {...s} />}
+      {name === 'mail' && <Path d="M4 6h16v12H4zm0 1 8 6 8-6" {...s} />}
       {name === 'cross' && <Path d="M6 6l12 12M18 6 6 18" {...s} />}
       {name === 'search' && (
         <>
@@ -132,8 +133,8 @@ export function Icon({
       )}
       {name === 'gift' && (
         <>
-          <Circle cx="9" cy="8" r="3.2" {...s} />
-          <Path d="M3.5 19a5.5 5.5 0 0 1 11 0M17 7v6m3-3h-6" {...s} />
+          <Path d="M5 12h14v8H5zM4 8h16v4H4zM12 8v12" {...s} />
+          <Path d="M12 8C10.5 3.5 6 4 7 6.5c.6 1.3 3 1.5 5 1.5Zm0 0c1.5-4.5 6-4 5-1.5-.6 1.3-3 1.5-5 1.5Z" {...s} />
         </>
       )}
       {name === 'truck' && (
@@ -243,6 +244,13 @@ export function Icon({
         <>
           <Path d="M7 3h7l4 4v14H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" {...s} />
           <Path d="M14 3v4h4M9 12h6M9 16h6" {...s} />
+        </>
+      )}
+      {name === 'gear' && (
+        <>
+          <Path d="M4 7h9m5 0h2M4 17h2m5 0h9" {...s} />
+          <Circle cx="15.5" cy="7" r="2.5" {...s} />
+          <Circle cx="8.5" cy="17" r="2.5" {...s} />
         </>
       )}
       {name === 'lock' && (

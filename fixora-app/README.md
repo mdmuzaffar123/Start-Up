@@ -11,21 +11,22 @@ home-services marketplace (like Urban Company). One codebase ships two experienc
 ## ✨ Features
 
 **Customer**
-- Animated splash screen, onboarding, phone number + **OTP** login
-- Location (use current / enter manually), admin-managed offers & category images on Home
-- Browse categories → service detail with package picker → **cart → slot → payment**
-- **Payments:** after the visit, online on Razorpay's page (cashback), or from the wallet; refunds on cancel
+- Animated splash screen, onboarding, login by phone or email code, Google or Apple (Apple is a test page only)
+- Photo-first **Home**: seasonal banner, categories, spotlight, services you can add right there; the header folds and the tab bar slides away as you scroll
+- 27 services in 8 categories → service detail with package picker → **cart → slot → payment**
+- **Payments:** after the visit, online in a payment sheet (cashback), or from the wallet; refunds on cancel
 - **Live tracking** of the professional on a real map, with distance and time
-- **Assistant** that answers from your own bookings, and passes the rest to the support team
+- **Assistant** that answers from your live bookings, moves or cancels them, and passes the rest to the support team
 - **Rating, tips and downloadable PDF invoice** after a job
 - **Fixora Wallet** (add money, spend, refunds), **Fixora Plus**, **Refer & Earn** (share to WhatsApp/SMS/etc.)
+- **Gift cards** to send and redeem, your rating from professionals, choices for offers, a copy of your data, deleting your account
 - **Saved services**, profile editing (photo/name/phone/email/address)
 - **Multi-language** (English + 22 Indian languages) applied across the app
 - Help & support, Terms of Service, Privacy Policy, rate-the-app
 
 **Partner (service professional)**
 - Worker registration/consent form with verification, dashboard with online toggle,
-  job requests with distance, directions, active job + start-OTP + checklist, earnings
+  job requests with distance, directions, active job + start-OTP + checklist, rating the customer, earnings
 
 ---
 
@@ -79,16 +80,17 @@ Then open the app:
 
 ```
 app/                       expo-router routes (file = screen)
-  _layout.tsx              Root stack, font loading, animated splash, floating booking bar
+  _layout.tsx              Root stack, font loading, animated splash, opening animation, floating cart and booking bars
   index.tsx                Onboarding
-  login.tsx                Phone number login
+  login.tsx                Log in by phone, email, Google or Apple
   otp.tsx                  OTP entry
+  social.tsx               Way back from the Google or Apple page
   location.tsx             Set location
   (tabs)/                  Bottom-tab customer app
     index.tsx              Home
     bookings.tsx           My bookings
     assistant.tsx          Assistant (chat)
-    account.tsx            Account (profile, language, saved, support, legal)
+    account.tsx            Account: shortcuts and the way to every page below
     plus.tsx               Fixora Plus (routable, not a tab)
   category/[slug].tsx      Service list for a category
   service/[id].tsx         Service detail + package picker + save (bookmark)
@@ -97,7 +99,13 @@ app/                       expo-router routes (file = screen)
   track.tsx                Live tracking + animated rider (resizable map)
   rate.tsx                 Rate, tip & download PDF invoice
   saved.tsx                Saved services
-  pay.tsx                  Waits while the customer pays on Razorpay's page
+  services.tsx             All services, by category
+  gift-cards.tsx           Buy, send and redeem gift cards
+  payment-methods.tsx      Ways to pay (cards are never saved)
+  my-rating.tsx            Rating from professionals
+  settings.tsx             Offer choices, copy of my data, delete account
+  about.tsx                Version, terms, privacy, rate the app
+  pay.tsx                  Payment sheet, with Razorpay's page inside it
   wallet.tsx               Wallet: balance, add money, transactions
   refer.tsx                Refer & Earn
   language.tsx             Language picker (English + 22 Indian languages)
@@ -108,8 +116,10 @@ app/                       expo-router routes (file = screen)
 
 src/
   theme/tokens.ts          Colour, type, spacing, radius — single source of truth
-  components/              Icon, ui primitives, Screen scaffold, SplashScreen, ActiveBookingBar, LiveMap
-  data/catalog.ts, offers.ts   Categories, services, packages, offers (swap for an API later)
+  components/              Icon, ui primitives, Screen scaffold, service cards, SplashScreen, FloatingBars, LiveMap; home/ has the parts of Home
+  data/catalog.ts          Bundled copy of the server's services, for when it can't be reached
+  data/home.ts             What Home promotes: seasonal banner, spotlight, picks
+  data/photos.ts           Photos from assets/photos (free ones from Pexels; credits in its README)
   store/                   zustand stores: cart, profile, booking, account, payment, messages, partner, …
   lib/location.ts          GPS position, and turning it into an address
   lib/money.ts             ₹ formatting, GST & visit-fee constants
@@ -124,7 +134,7 @@ src/
 - **zustand** for state · **react-native-svg** for all icons/illustrations/animations
 - `@expo-google-fonts` — **Space Grotesk** (headings/prices) + **Inter** (body)
 - `expo-print` + `expo-sharing` (PDF invoice) · `expo-image-picker` (profile photo)
-- `react-native-maps` + `expo-location` (tracking) · `expo-web-browser` (payment page)
+- `react-native-maps` + `expo-location` (tracking) · `react-native-webview` (payment sheet)
 
 ---
 
@@ -132,8 +142,9 @@ src/
 
 - **Login, profile, addresses, catalog, bookings and the partner app** use the [backend](../fixora-backend/README.md). If it can't be
   reached, the app uses bundled catalog data and an offline demo login (booking needs a real login).
-- Wallet, payments, Plus, referrals, notifications and support also use the backend. The offers on Home are in
-  `src/data/offers.ts`. The profile photo stays on the phone.
+- Wallet, payments, Plus, referrals, notifications and support also use the backend. What Home promotes is in
+  `src/data/home.ts`. A service's photo is `assets/photos/<service id>.jpg`; without one, its icon shows.
+  Ratings of the first services in the catalog are sample numbers: replace them before launch. The profile photo stays on the phone.
 - **Pricing** is decided by the server (`app/services/pricing.py`). `computeBill()` in `src/store/cart.ts` shows
   the same total, so change both together.
 - **Maps** work in Expo Go without a key. The browser shows a drawn map instead. An Android build for the Play Store

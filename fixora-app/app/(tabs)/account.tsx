@@ -1,161 +1,116 @@
 import React from 'react';
-import { View, Pressable, Image, Alert, Linking } from 'react-native';
-import { router } from 'expo-router';
-import { color as C, radius, space } from '@/theme/tokens';
-import { Screen, Overline } from '@/components/Screen';
-import { Text, Card, Row, Avatar, Button } from '@/components/ui';
+import { View, Pressable, Image } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { color as C, font, radius, space } from '@/theme/tokens';
+import { Screen } from '@/components/Screen';
+import { Text, Row, Avatar, Button } from '@/components/ui';
 import { Icon, IconName } from '@/components/Icon';
+import { Menu } from '@/components/Menu';
+import { photos } from '@/data/photos';
 import { useProfile } from '@/store/profile';
 import { isLoggedIn, useAuth } from '@/store/auth';
 import { useAccount, useAccountRefresh } from '@/store/account';
-import { formatMoment } from '@/lib/slots';
-import { inr } from '@/lib/money';
-import { groupBookings, useBooking } from '@/store/booking';
+import { useDefaultAddress } from '@/store/addresses';
+import { activeBooking, groupBookings, useBooking } from '@/store/booking';
 import { useT, useLang, LANGUAGES } from '@/store/i18n';
-
-type Item = { key: string; icon: IconName; meta?: string; href?: string; onPress?: () => void };
-
-function rateApp() {
-  Alert.alert('Enjoying Fixora?', 'A quick rating helps us a lot. Open the store to rate the app?', [
-    { text: 'Not now', style: 'cancel' },
-    { text: 'Rate 5★', onPress: () => Linking.openURL('https://play.google.com/store/apps/details?id=com.fixora.app').catch(() => {}) },
-  ]);
-}
+import { inr } from '@/lib/money';
+import { VERSION } from '@/lib/version';
 
 export default function Account() {
   const t = useT();
   useAuth((s) => s.token); // re-render on login and logout
+  const loggedIn = isLoggedIn();
   const { name, phone, email, photoUri, initials } = useProfile();
-  const bookings = useBooking((s) => s.bookings) ?? [];
-  const upcoming = groupBookings(bookings).upcoming.length;
+  const bookings = useBooking((s) => s.bookings);
+  const upcoming = groupBookings(bookings ?? []).upcoming.length;
   useAccountRefresh();
   const account = useAccount((s) => s.account);
-  const loggedIn = isLoggedIn();
-  const saved = bookings.filter((b) => b.status !== 'cancelled').reduce((sum, b) => sum + b.discount, 0);
-  const ratings = bookings.flatMap((b) => (b.rating ? [b.rating] : []));
-  const stats = [
-    { value: String(bookings.length), label: 'Bookings' },
-    { value: inr(saved), label: 'Saved' },
-    { value: ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '–', label: 'Rating given' },
-  ];
-  const wallet = account ? inr(account.wallet) : '–';
-  const plusUntil = account?.plusUntil ? formatMoment(account.plusUntil).split(',')[0] : null;
+  const address = useDefaultAddress();
   const langCode = useLang((s) => s.code);
-  const langName = LANGUAGES.find((l) => l.code === langCode)?.native ?? 'English';
+  const incomplete = loggedIn && (!name || !email);
 
-  const g1: Item[] = [
-    { key: 'm_bookings', icon: 'calendar', meta: upcoming ? String(upcoming) : undefined, href: '/(tabs)/bookings' },
-    { key: 'm_saved', icon: 'bookmark', href: '/saved' },
-    { key: 'm_addresses', icon: 'pin', href: '/location' },
-    { key: 'm_reviews', icon: 'star', href: '/rate' },
-    { key: 'm_warranty', icon: 'shield', href: '/support' },
-  ];
-  const g2: Item[] = [
-    { key: 'm_wallet', icon: 'wallet', meta: wallet, href: '/wallet' },
-    { key: 'm_refer', icon: 'gift', meta: account ? `Get ${inr(account.referral.reward)}` : undefined, href: '/refer' },
-    { key: 'm_plus', icon: 'star', meta: plusUntil ? 'Member' : undefined, href: '/(tabs)/plus' },
-    { key: 'm_partner', icon: 'wrench', href: '/partner' },
-    { key: 'm_language', icon: 'globe', meta: langName, href: '/language' },
-  ];
-  const g3: Item[] = [
-    { key: 'm_help', icon: 'headset', href: '/support' },
-    { key: 'm_terms', icon: 'doc', href: '/terms' },
-    { key: 'm_privacy', icon: 'lock', href: '/privacy' },
-    { key: 'm_rate', icon: 'star', onPress: rateApp },
+  const shortcuts: { label: string; icon: IconName; go: Href; count?: number }[] = [
+    { label: t('m_bookings'), icon: 'calendar', go: '/(tabs)/bookings', count: upcoming },
+    { label: t('m_saved'), icon: 'bookmark', go: '/saved' },
+    { label: t('m_help'), icon: 'headset', go: '/support' },
   ];
 
   return (
-    <Screen edges={['top']}>
-      <View style={{ backgroundColor: C.surface, paddingHorizontal: space.screen, paddingTop: 16, paddingBottom: 20, marginBottom: 14 }}>
+    <Screen edges={['top']} contentStyle={{ gap: 14, paddingBottom: activeBooking(bookings) ? 100 : 24 }}>
+      <View style={{ backgroundColor: C.surface, paddingHorizontal: space.screen, paddingTop: 16, paddingBottom: 20 }}>
+        {incomplete && (
+          <Row style={{ backgroundColor: C.accentSoft, borderRadius: radius.md, paddingLeft: 13, paddingRight: 6, paddingVertical: 6, gap: 9, marginBottom: 18 }}>
+            <Icon name="info" size={17} color={C.accentInk} />
+            <Text variant="smallStrong" color={C.accentInk} style={{ flex: 1 }}>{t('acc_incomplete')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/profile-edit')} style={{ backgroundColor: C.accentInk, borderRadius: radius.sm, paddingHorizontal: 13, paddingVertical: 8 }}>
+              <Text variant="smallStrong" color={C.surface}>{t('acc_complete')}</Text>
+            </Pressable>
+          </Row>
+        )}
         <Row style={{ gap: 14 }}>
-          {photoUri ? (
-            <Image source={{ uri: photoUri }} style={{ width: 58, height: 58, borderRadius: radius.pill }} />
-          ) : (
-            <Avatar initials={initials()} size={58} />
-          )}
           <View style={{ flex: 1 }}>
-            <Text variant="h1">{name || 'Add your name'}</Text>
-            <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{[phone, email].filter(Boolean).join(' · ')}</Text>
+            <Text style={{ fontFamily: font.display, fontSize: 26, lineHeight: 31, letterSpacing: -0.5 }}>{name || (loggedIn ? 'Add your name' : 'Welcome')}</Text>
+            <Text variant="small" color={C.muted} style={{ marginTop: 4 }}>{[phone, email].filter(Boolean).join(' · ') || 'Log in to see your bookings and wallet'}</Text>
           </View>
-          <Button title={t('acc_edit')} kind="secondary" left={<Icon name="edit" size={15} color={C.ink} />} style={{ minHeight: 40, paddingHorizontal: 14 }} onPress={() => router.push('/profile-edit')} />
+          <Pressable accessibilityRole="button" accessibilityLabel={t('acc_edit')} onPress={() => router.push('/profile-edit')}>
+            {photoUri
+              ? <Image source={{ uri: photoUri }} style={{ width: 58, height: 58, borderRadius: radius.pill }} />
+              : <Avatar initials={initials()} size={58} />}
+            <View style={{ position: 'absolute', right: -4, bottom: -2, width: 24, height: 24, borderRadius: radius.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="edit" size={12} color={C.ink} />
+            </View>
+          </Pressable>
         </Row>
 
-        <Row style={{ gap: 10, marginTop: 18 }}>
-          {stats.map((s) => (
-            <View key={s.label} style={{ flex: 1, backgroundColor: C.ground, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center' }}>
-              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 19 }}>{s.value}</Text>
-              <Text variant="caption" center color={C.muted} style={{ marginTop: 3 }}>{s.label}</Text>
-            </View>
+        <Row style={{ gap: 10, marginTop: 22, alignItems: 'stretch' }}>
+          {shortcuts.map((s) => (
+            <Pressable key={s.label} accessibilityRole="button" onPress={() => router.push(s.go)} style={{ flex: 1, borderWidth: 1, borderColor: C.border, borderRadius: radius.card, paddingVertical: 16, paddingHorizontal: 6, alignItems: 'center', gap: 9 }}>
+              <Icon name={s.icon} size={24} color={C.brand} strokeWidth={1.6} />
+              <Text variant="caption" center style={{ fontFamily: font.semibold }}>{s.label}</Text>
+              {!!s.count && (
+                <View style={{ position: 'absolute', top: 9, right: 9, minWidth: 19, height: 19, borderRadius: radius.pill, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}>
+                  <Text variant="caption" color={C.surface} style={{ fontFamily: font.bold, fontSize: 10.5 }}>{s.count}</Text>
+                </View>
+              )}
+            </Pressable>
           ))}
         </Row>
       </View>
 
-      <Pressable onPress={() => router.push('/(tabs)/plus')} style={{ marginHorizontal: space.screen, marginBottom: 14, backgroundColor: C.dark, borderRadius: radius.card, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: 38, height: 38, borderRadius: radius.md, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="star" size={20} color={C.surface} filled />
+      <Pressable accessibilityRole="button" onPress={() => router.push('/refer')} style={{ marginHorizontal: space.screen, backgroundColor: C.brandDark, borderRadius: radius.card, overflow: 'hidden', flexDirection: 'row' }}>
+        <View style={{ flex: 1, padding: 16, alignItems: 'flex-start' }}>
+          <Text style={{ fontFamily: font.display, fontSize: 18, lineHeight: 23, color: C.surface }}>{account ? `Invite a friend, both get ${inr(account.referral.reward)}` : 'Invite friends and earn'}</Text>
+          <Text variant="caption" color={C.brandMint} style={{ marginTop: 5 }}>When their first visit is done</Text>
+          <View style={{ backgroundColor: C.accent, borderRadius: radius.md, paddingHorizontal: 15, paddingVertical: 8, marginTop: 13 }}>
+            <Text variant="smallStrong" color={C.surface}>Refer now</Text>
+          </View>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, color: C.surface }}>{plusUntil ? 'Fixora Plus member' : 'Join Fixora Plus'}</Text>
-          <Text variant="caption" color={C.onDark} style={{ marginTop: 2 }}>{plusUntil ? `Until ${plusUntil}` : 'No visit fee and 10% off every booking'}</Text>
+        <View style={{ width: 128 }}>
+          <Image source={photos.couple} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" accessible={false} />
         </View>
-        <Icon name="chevron" size={16} color={C.faint} />
       </Pressable>
 
-      <Row style={{ gap: 12, marginHorizontal: space.screen, marginBottom: 18 }}>
-        <Pressable onPress={() => router.push('/wallet')} style={{ flex: 1, backgroundColor: C.brandSoft, borderRadius: radius.card, padding: 15 }}>
-          <Row style={{ gap: 7, marginBottom: 6 }}>
-            <Icon name="wallet" size={16} color={C.brandDark} />
-            <Text variant="small" color={C.brandDark}>Fixora wallet</Text>
-          </Row>
-          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 20, color: C.brandDark }}>{wallet}</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push('/refer')} style={{ flex: 1, backgroundColor: C.accentSoft, borderRadius: radius.card, padding: 15 }}>
-          <Row style={{ gap: 7, marginBottom: 6 }}>
-            <Icon name="gift" size={16} color="#8A4A18" />
-            <Text variant="small" color="#8A4A18">Refer & earn</Text>
-          </Row>
-          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 20, color: '#8A4A18' }}>{account ? inr(account.referral.reward) : 'Invite'}</Text>
-        </Pressable>
-      </Row>
+      <Menu
+        items={[
+          { label: t('m_plus'), icon: 'star', meta: account?.plusUntil ? 'Member' : undefined, go: '/(tabs)/plus' },
+          { label: t('m_wallet'), icon: 'wallet', meta: account ? inr(account.wallet) : undefined, go: '/wallet' },
+          { label: t('m_gift'), icon: 'gift', go: '/gift-cards' },
+          { label: t('m_rating'), icon: 'check', meta: account?.customerRating ? `${account.customerRating.toFixed(1)} ★` : undefined, go: '/my-rating' },
+          { label: t('m_addresses'), icon: 'pin', meta: address?.label, go: '/location' },
+          { label: t('m_payment'), icon: 'card', go: '/payment-methods' },
+          { label: t('m_language'), icon: 'globe', meta: LANGUAGES.find((l) => l.code === langCode)?.native, go: '/language' },
+          { label: t('m_settings'), icon: 'gear', go: '/settings' },
+          { label: t('m_partner'), icon: 'wrench', go: '/partner' },
+          { label: t('m_about'), icon: 'info', go: '/about' },
+        ]}
+      />
 
-      <Overline>{t('sec_bookings')}</Overline>
-      <MenuGroup items={g1} t={t} />
-
-      <Overline style={{ marginTop: 6 }}>{t('sec_account')}</Overline>
-      <MenuGroup items={g2} t={t} />
-
-      <Overline style={{ marginTop: 6 }}>{t('sec_support')}</Overline>
-      <MenuGroup items={g3} t={t} />
-
-      <View style={{ paddingHorizontal: space.lg, paddingTop: 4 }}>
-        {loggedIn ? (
-          <Button title={t('acc_logout')} kind="secondary" full style={{ minHeight: 46, borderColor: C.accentEdge }} onPress={() => useAuth.getState().signOut()} />
-        ) : (
-          <Button title="Log in" full style={{ minHeight: 46 }} onPress={() => router.push('/login')} />
-        )}
-        <Text variant="caption" center color={C.hint} style={{ marginTop: 12 }}>Fixora v0.1.0 · Made in Noida</Text>
+      <View style={{ paddingHorizontal: space.screen }}>
+        {loggedIn
+          ? <Button title={t('acc_logout')} kind="secondary" full style={{ minHeight: 48, borderColor: C.accentEdge }} onPress={() => useAuth.getState().signOut()} />
+          : <Button title="Log in" full style={{ minHeight: 48 }} onPress={() => router.push('/login')} />}
+        <Text variant="caption" center color={C.muted} style={{ marginTop: 12 }}>Fixora {VERSION}</Text>
       </View>
     </Screen>
-  );
-}
-
-function MenuGroup({ items, t }: { items: Item[]; t: (k: string) => string }) {
-  return (
-    <Card pad={0} style={{ marginHorizontal: space.screen, marginBottom: 12, overflow: 'hidden' }}>
-      {items.map((m, i) => (
-        <Pressable
-          key={m.key}
-          onPress={() => (m.onPress ? m.onPress() : router.push(m.href as any))}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: i < items.length - 1 ? 1 : 0, borderColor: C.hairline }}
-        >
-          <View style={{ width: 34, height: 34, borderRadius: radius.md, backgroundColor: C.ground, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={m.icon} size={18} color={C.ink2} strokeWidth={1.7} />
-          </View>
-          <Text variant="body" style={{ flex: 1 }}>{t(m.key)}</Text>
-          {!!m.meta && <Text variant="small" color={C.faint}>{m.meta}</Text>}
-          <Icon name="chevron" size={16} color={C.hint} />
-        </Pressable>
-      ))}
-    </Card>
   );
 }

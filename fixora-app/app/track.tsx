@@ -240,7 +240,7 @@ function PaymentCard({ booking }: { booking: Booking }) {
   const settle = async (method: 'online' | 'wallet') => {
     setBusy(true);
     try {
-      await pay({ purpose: 'booking', bookingCode: booking.code, method }, 'back');
+      await pay({ purpose: 'booking', bookingCode: booking.code, method });
     } catch (e) {
       notify("Couldn't take the payment", (e as Error).message);
     }

@@ -88,7 +88,10 @@ function RateBooking({ booking }: { booking: Booking }) {
       return;
     }
     try {
-      await pay({ purpose: 'tip', bookingCode: booking.code, amount: tip, method: tipFrom }, '/(tabs)');
+      if (await pay({ purpose: 'tip', bookingCode: booking.code, amount: tip, method: tipFrom })) {
+        router.replace('/(tabs)');
+        return;
+      }
     } catch (e) {
       notify("Your rating is saved, but the tip didn't go through", (e as Error).message);
     }

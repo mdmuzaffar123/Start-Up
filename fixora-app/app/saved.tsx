@@ -5,6 +5,7 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { ServiceFacts, ServicePhoto } from '@/components/Service';
 import { useCatalog } from '@/store/catalog';
 import { useSaved } from '@/store/saved';
 import { useT } from '@/store/i18n';
@@ -26,23 +27,17 @@ export default function Saved() {
           </View>
           <Text variant="h2" center>{t('saved_empty')}</Text>
           <Text variant="small" center color={C.muted} style={{ marginTop: 8 }}>{t('saved_empty_sub')}</Text>
-          <Button title={t('saved_browse')} style={{ marginTop: 20 }} onPress={() => router.push('/search')} />
+          <Button title={t('saved_browse')} style={{ marginTop: 20 }} onPress={() => router.push('/services')} />
         </View>
       ) : (
         <View style={{ paddingHorizontal: space.screen, paddingTop: 16, gap: 10 }}>
           {items.map((s) => (
             <Card key={s.id} pad={0} style={{ overflow: 'hidden' }}>
               <Pressable onPress={() => router.push(`/service/${s.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13 }}>
-                <View style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: C.tint[s.tint].bg, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name={s.icon} size={24} color={C.tint[s.tint].fg} strokeWidth={1.5} />
-                </View>
+                <ServicePhoto service={s} style={{ width: 64, height: 64, borderRadius: radius.md }} />
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyStrong" numberOfLines={1}>{s.name}</Text>
-                  <Row style={{ gap: 5, marginTop: 4 }}>
-                    <Icon name="star" size={12} color={C.warn} filled />
-                    <Text variant="small" style={{ fontFamily: 'Inter_600SemiBold' }}>{s.rating.toFixed(2)}</Text>
-                    <Text variant="small" color={C.faint}>· {s.durationLabel}</Text>
-                  </Row>
+                  <View style={{ marginTop: 4 }}><ServiceFacts service={s} /></View>
                   <Text variant="price" style={{ marginTop: 5 }}>{inr(s.price)}</Text>
                 </View>
                 <Pressable accessibilityLabel="Remove" hitSlop={8} onPress={() => remove(s.id)} style={{ padding: 6 }}>

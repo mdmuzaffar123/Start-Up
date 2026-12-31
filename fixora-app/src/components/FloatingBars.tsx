@@ -5,6 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Text } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { tabBarAway, TAB_BAR_HEIGHT } from '@/lib/tabBar';
+import { inr } from '@/lib/money';
+import { computeBill, useCart } from '@/store/cart';
+import { useIsPlus } from '@/store/account';
 import { activeBooking, bookingTitle, useBooking } from '@/store/booking';
 import type { Booking } from '@/lib/bookings';
 import { formatSlot } from '@/lib/slots';
@@ -15,6 +19,7 @@ const HIDDEN_ROOTS = new Set([
   undefined,
   'login',
   'otp',
+  'social',
   'location',
   'track',
   'confirmed',
@@ -25,9 +30,12 @@ const HIDDEN_ROOTS = new Set([
   'profile-edit',
   'pay',
   'refer',
+  'category',
+  'service',
+  'services',
+  'gift-cards',
 ]);
 
-const TAB_BAR_HEIGHT = 62;
 const REFRESH_MS = 30000;
 
 function headline(b: Booking): string {
@@ -38,9 +46,9 @@ function headline(b: Booking): string {
   return 'Booking confirmed';
 }
 
-export function ActiveBookingBar() {
-  const bookings = useBooking((s) => s.bookings);
-  const active = activeBooking(bookings);
+/** The live booking and, on Home, the cart. They float above the page and the tab bar. */
+export function FloatingBars() {
+  const active = activeBooking(useBooking((s) => s.bookings));
   const live = !!active;
 
   // Keep the status fresh, so the bar goes away by itself when the job is done.
@@ -50,24 +58,52 @@ export function ActiveBookingBar() {
     return () => clearInterval(id);
   }, [live]);
 
-  const segments = useSegments();
+  const segments = useSegments() as string[];
   usePathname(); // re-render on navigation
   const insets = useSafeAreaInsets();
 
-  const root = segments[0] as string | undefined;
+  const root = segments[0];
   const inTabs = root === '(tabs)';
+  const onHome = inTabs && (!segments[1] || segments[1] === 'index');
 
-  const onPlus = (segments as string[])[1] === 'plus';
-
-  if (!active || HIDDEN_ROOTS.has(root) || onPlus) return null;
-
-  const bottom = (inTabs ? TAB_BAR_HEIGHT : 0) + insets.bottom + (inTabs ? 8 : 16);
+  // Plus has its own button down there, and the assistant its text box.
+  const covered = ['plus', 'assistant'].includes(segments[1]);
+  if (HIDDEN_ROOTS.has(root) || covered) return null;
 
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 0, right: 0, bottom, paddingHorizontal: space.screen }}
+      style={{
+        position: 'absolute', left: 0, right: 0, paddingHorizontal: space.screen, gap: 8,
+        bottom: (inTabs ? TAB_BAR_HEIGHT + 8 : 16) + insets.bottom,
+        transform: [{ translateY: tabBarAway.interpolate({ inputRange: [0, 1], outputRange: [0, TAB_BAR_HEIGHT] }) }],
+      }}
     >
+      {onHome && <CartBar />}
+      {active && <BookingBar active={active} />}
+    </Animated.View>
+  );
+}
+
+function CartBar() {
+  const { lines, coupon } = useCart();
+  const bill = computeBill(lines, coupon, useIsPlus());
+  if (!bill.count) return null;
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/checkout')} style={{ backgroundColor: C.dark, borderRadius: radius.card, paddingLeft: 16, paddingRight: 8, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', elevation: 10 }}>
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyStrong" color={C.surface}>{inr(bill.itemTotal)}</Text>
+        <Text variant="caption" color={C.onDark}>{bill.count} service{bill.count > 1 ? 's' : ''} in your cart</Text>
+      </View>
+      <View style={{ backgroundColor: C.brand, borderRadius: radius.md, paddingHorizontal: 18, paddingVertical: 11 }}>
+        <Text variant="smallStrong" color={C.surface}>View cart</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function BookingBar({ active }: { active: Booking }) {
+  return (
       <Pressable
         onPress={() => router.push({ pathname: '/track', params: { code: active.code } })}
         style={{
@@ -99,7 +135,6 @@ export function ActiveBookingBar() {
           <Icon name="chevron" size={16} color={C.surface} />
         </View>
       </Pressable>
-    </View>
   );
 }
 

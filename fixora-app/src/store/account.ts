@@ -4,6 +4,8 @@ import { useFocusEffect } from 'expo-router';
 import { request } from '@/lib/client';
 import { asUser, isLoggedIn, useAuth } from '@/store/auth';
 
+export type Channel = 'whatsapp' | 'push' | 'email' | 'sms' | 'calls';
+
 export type Account = {
   wallet: number;
   entries: { amount: number; label: string; createdAt: string }[];
@@ -16,6 +18,13 @@ export type Account = {
   /** Payments are only pretend: no real money moves. */
   testPayments: boolean;
   onlineCashback: number;
+  /** Gift cards can be bought on this server. */
+  giftCards: boolean;
+  /** Ways the customer doesn't want offers. */
+  offersOff: Channel[];
+  /** Average from professionals, or null. */
+  customerRating: number | null;
+  customerRatings: number;
 };
 
 type AccountState = {
@@ -24,6 +33,7 @@ type AccountState = {
   error: string | null;
   refresh: () => Promise<void>;
   enterReferral: (code: string) => Promise<void>;
+  setOffersOff: (off: Channel[]) => Promise<void>;
   reset: () => void;
 };
 
@@ -42,6 +52,7 @@ export const useAccount = create<AccountState>((set) => ({
     }
   },
   enterReferral: async (code) => set({ account: await asUser((t) => request<Account>(t, 'POST', '/account/referral', { code })) }),
+  setOffersOff: async (offersOff) => set({ account: await asUser((t) => request<Account>(t, 'PATCH', '/account/settings', { offersOff })) }),
   reset: () => set({ account: null, error: null }),
 }));
 

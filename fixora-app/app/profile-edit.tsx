@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header, goBack } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { Field } from '@/components/Field';
 import { initialsOf, useProfile } from '@/store/profile';
 import { addressText, useDefaultAddress } from '@/store/addresses';
@@ -19,6 +19,7 @@ export default function ProfileEdit() {
   const [busy, setBusy] = useState(false);
   const address = useDefaultAddress();
   const loggedIn = isLoggedIn();
+  const user = useAuth((s) => s.user);
   const emailOk = !email.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
   const [photo, setPhoto] = useState<string | null>(profile.photoUri);
 
@@ -81,21 +82,32 @@ export default function ProfileEdit() {
 
       <Card raised style={{ marginHorizontal: space.lg }}>
         <Field label="Full name" value={name} onChange={setName} placeholder="Your name" />
-        <Field label="Mobile number" value={profile.phone} onChange={() => {}} editable={false} />
+        {profile.phone ? (
+          <Field label="Mobile number" value={profile.phone} onChange={() => {}} editable={false} />
+        ) : (
+          loggedIn && <AddRow icon="phone" label="Mobile number" text="Add it to book visits" onPress={() => router.push({ pathname: '/login', params: { link: 'phone' } })} />
+        )}
         <Field label="Email (for invoices, optional)" value={email} onChange={setEmail} placeholder="you@email.com" keyboardType="email-address" />
-        <Pressable accessibilityRole="button" onPress={() => router.push('/location')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="pin" size={18} color={C.muted} />
-          <View style={{ flex: 1 }}>
-            <Text variant="smallStrong" color={C.muted}>Address</Text>
-            <Text variant="small" style={{ marginTop: 3 }}>{address ? addressText(address) : 'Add your address'}</Text>
-          </View>
-          <Icon name="chevron" size={16} color={C.hint} />
-        </Pressable>
+        {loggedIn && !user?.login_email && <AddRow icon="mail" label="Log in with email" text="Add an email, to log in with it too" onPress={() => router.push({ pathname: '/login', params: { link: 'email' } })} />}
+        <AddRow icon="pin" label="Address" text={address ? addressText(address) : 'Add your address'} onPress={() => router.push('/location')} last />
       </Card>
 
       <Text variant="caption" color={C.faint} style={{ paddingHorizontal: space.xxl, textAlign: 'center', marginTop: 16 }}>
-        You log in with your mobile number, so it can't be changed here.
+        You log in with {[profile.phone, user?.login_email].filter(Boolean).join(' or ') || 'your number or email'}. That can't be changed here.
       </Text>
     </Screen>
+  );
+}
+
+function AddRow({ icon, label, text, onPress, last }: { icon: IconName; label: string; text: string; onPress: () => void; last?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: last ? 0 : 18 }}>
+      <Icon name={icon} size={18} color={C.muted} />
+      <View style={{ flex: 1 }}>
+        <Text variant="smallStrong" color={C.muted}>{label}</Text>
+        <Text variant="small" style={{ marginTop: 3 }}>{text}</Text>
+      </View>
+      <Icon name="chevron" size={16} color={C.hint} />
+    </Pressable>
   );
 }

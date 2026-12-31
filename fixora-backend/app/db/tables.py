@@ -3,4 +3,4 @@
 Not in app/models/__init__.py: test discovery imports packages before the tests
 have chosen their temporary database, and this opens whichever one is configured.
 """
-from app.models import address, booking, catalog, message, partner, payment, user  # noqa: F401
+from app.models import address, booking, catalog, gift, message, partner, payment, user  # noqa: F401

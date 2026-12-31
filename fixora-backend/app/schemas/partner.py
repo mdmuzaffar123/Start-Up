@@ -38,6 +38,10 @@ class CompleteIn(CamelModel):
     payment_collected: bool
 
 
+class RateCustomerIn(CamelModel):
+    rating: int = Field(ge=1, le=5)
+
+
 class LocationIn(CamelModel):
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
@@ -60,6 +64,7 @@ class MyJobOut(OpenJobOut):
     payment_status: str
     tip: int
     rating: int | None
+    customer_rating: int | None  # ours, of them
     # Only while the job is on; null once it is finished or cancelled.
     customer_name: str | None = None
     customer_phone: str | None = None

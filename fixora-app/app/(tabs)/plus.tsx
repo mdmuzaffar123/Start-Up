@@ -37,7 +37,7 @@ export default function Plus() {
     }
     setBusy(true);
     try {
-      await pay({ purpose: 'plus', plan: plan.id, method: fromWallet ? 'wallet' : 'online' }, 'back');
+      await pay({ purpose: 'plus', plan: plan.id, method: fromWallet ? 'wallet' : 'online' });
     } catch (e) {
       notify("Couldn't join Plus", (e as Error).message);
     }
@@ -100,7 +100,7 @@ export default function Plus() {
           <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: C.surface }}>{inr(plan.price)} / {planName(plan.days)}</Text>
           <Text variant="caption" color="#A7AFA7">{!canBuy ? 'Not on sale yet' : fromWallet ? 'Paid from your wallet · never renews by itself' : 'One payment · never renews by itself'}</Text>
         </View>
-        <Button title={busy ? 'Opening…' : account?.plusUntil ? 'Extend' : 'Join Plus'} kind="accent" disabled={busy || !canBuy} onPress={join} />
+        <Button title={busy ? 'Please wait…' : account?.plusUntil ? 'Extend' : 'Join Plus'} kind="accent" disabled={busy || !canBuy} onPress={join} />
       </View>
     </SafeAreaView>
   );

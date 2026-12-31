@@ -13,7 +13,8 @@ from app.models.catalog import Category, Service
 from app.models.partner import Partner
 from app.models.user import User
 from app.schemas.partner import (
-    CompleteIn, DayEarning, EarningsOut, JobsOut, LocationIn, MyJobOut, OnlineIn, OpenJobOut, PartnerIn, PartnerOut, StartIn,
+    CompleteIn, DayEarning, EarningsOut, JobsOut, LocationIn, MyJobOut, OnlineIn, OpenJobOut, PartnerIn, PartnerOut,
+    RateCustomerIn, StartIn,
 )
 from app.services.geo import distance_km
 from app.services.jobs import change, stamp, unassigned
@@ -75,6 +76,8 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
 def register(body: PartnerIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if db.get(Partner, user.id):
         raise _fail(409, "You have already registered")
+    if not user.phone:
+        raise _fail(400, "Add your mobile number first, so customers can reach you")
     trades = list(dict.fromkeys(body.trades))
     if len(db.scalars(select(Category.slug).where(Category.slug.in_(trades))).all()) != len(trades):
         raise _fail(400, "Please pick your trades from the list")
@@ -244,6 +247,12 @@ def complete(body: CompleteIn, job: Booking = Depends(get_my_job), db: Session =
         Booking.partner_id == job.partner_id,
         also=also, status="completed", history=stamp(job.history, "completed"),
     )
+    return _my_job_out(job)
+
+
+@router.post("/jobs/{code}/rate-customer", response_model=MyJobOut)
+def rate_customer(body: RateCustomerIn, job: Booking = Depends(get_my_job), db: Session = Depends(get_db)):
+    change(db, job, {"completed"}, "You can rate a customer once, after the job", Booking.customer_rating.is_(None), customer_rating=body.rating)
     return _my_job_out(job)
 
 

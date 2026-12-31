@@ -62,6 +62,8 @@ class Booking(Base):
     review_tags: Mapped[list] = mapped_column(JSON, default=list)
     review: Mapped[str] = mapped_column(Text, default="")
 
+    customer_rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the worker's, of the customer
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
     items: Mapped[list["BookingItem"]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", order_by="BookingItem.id"

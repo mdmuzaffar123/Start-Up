@@ -21,7 +21,6 @@ type CatalogState = {
   source: 'local' | 'api';
   hydrate: () => Promise<void>;
   serviceById: (id: string) => Service | undefined;
-  servicesByCategory: (slug: string) => Service[];
   packagesFor: (id: string) => Package[];
 };
 
@@ -44,11 +43,6 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   },
 
   serviceById: (id) => get().services.find((s) => s.id === id),
-
-  servicesByCategory: (slug) => {
-    const inCat = get().services.filter((s) => s.categorySlug === slug);
-    return inCat.length ? inCat : get().services.filter((s) => s.categorySlug === 'cleaning');
-  },
 
   packagesFor: (id) => get().packages[id] ?? [],
 }));
