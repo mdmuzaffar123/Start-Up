@@ -66,5 +66,27 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
-      - key: CORS_ORIGINS # websites allowed to call the API; the mobile app doesn't need this
-        value: ""
+      - key: CORS_ORIGINS # the admin website's address below, like https://fixora-admin.onrender.com
+        sync: false
+
+  # The admin website. Static sites are free and never sleep.
+  - type: web
+    name: fixora-admin
+    runtime: static
+    rootDir: fixora-admin
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL # the API's address above, like https://fixora-api.onrender.com
+        sync: false
+    routes: # every page of the website is the same file
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex

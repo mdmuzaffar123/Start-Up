@@ -27,6 +27,7 @@ class Booking(Base):
 
     status: Mapped[str] = mapped_column(String(20), default="confirmed", index=True)
     history: Mapped[dict] = mapped_column(JSON, default=dict)  # {status: ISO time it was reached}
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)  # for adding up income
     date: Mapped[date_] = mapped_column(Date)  # Indian date and time of the visit
     time: Mapped[str] = mapped_column(String(5))  # "HH:MM"
 

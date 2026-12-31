@@ -2,7 +2,7 @@ from datetime import date as date_
 
 from pydantic import Field
 
-from app.schemas.booking import CamelModel, _text
+from app.schemas.booking import CamelModel, UtcTime, _text
 
 
 class AdminPartner(CamelModel):
@@ -23,6 +23,7 @@ class AdminHelper(CamelModel):
     name: str
     phone: str
     works_with: str
+    partner_id: int
 
 
 class PaidIn(CamelModel):
@@ -53,6 +54,9 @@ class AdminTicket(CamelModel):
     reply: str
     phone: str
     name: str
+    user_id: int
+    from_worker: bool
+    created_at: UtcTime
 
 
 class AdminRefund(CamelModel):

@@ -30,6 +30,7 @@ class User(Base):
     referral_rewarded: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     offers_off: Mapped[list] = mapped_column(JSON, default=list, server_default=text("'[]'"))  # channels they don't want offers on
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # see services/closing.py
+    blocked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # by an admin: can't log in
 
     @property
     def is_plus(self) -> bool:
