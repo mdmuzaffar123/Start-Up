@@ -21,6 +21,7 @@ const HIDDEN_ROOTS = new Set([
   'checkout',
   'rate',
   'reschedule',
+  'partner',
   'profile-edit',
 ]);
 

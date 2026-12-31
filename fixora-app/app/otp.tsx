@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Pressable } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Button, Row, Badge } from '@/components/ui';
@@ -9,7 +9,15 @@ import { formatPhone, verifyOtp } from '@/lib/auth';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'];
 
+/** Where to go after login. `next` comes from the link that opened the login screen. */
+function goOn(next?: string) {
+  if (next === 'partner') router.replace('/partner');
+  else if (next === 'checkout') router.replace('/checkout');
+  else router.replace({ pathname: '/location', params: { next: 'home' } });
+}
+
 export default function Otp() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const { phone, devCode, offline } = useAuth();
   const [otp, setOtp] = useState(devCode ?? '');
   const [busy, setBusy] = useState(false);
@@ -28,14 +36,14 @@ export default function Otp() {
     setError(null);
     if (offline) {
       useAuth.getState().setSession('offline', { id: 0, phone, name: '', email: '', role: 'customer' });
-      router.replace('/location');
+      goOn(next);
       return;
     }
     setBusy(true);
     try {
       const { token, user } = await verifyOtp(phone, otp);
       useAuth.getState().setSession(token, user);
-      router.replace('/location');
+      goOn(next);
     } catch (e) {
       setError((e as Error).message || 'Invalid code');
       setBusy(false);

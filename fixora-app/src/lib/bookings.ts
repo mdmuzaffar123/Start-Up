@@ -1,4 +1,4 @@
-import { API_URL } from './api';
+import { request } from './client';
 import type { Slot } from './slots';
 
 export type BookingStatus = 'confirmed' | 'assigned' | 'on_the_way' | 'in_progress' | 'completed' | 'cancelled';
@@ -16,7 +16,8 @@ export type Booking = Slot & {
   phone: string;
   address: string;
   paymentMethod: PaymentMethod;
-  paymentStatus: string;
+  /** collected: the professional was paid by hand. */
+  paymentStatus: 'due' | 'collected';
   coupon: string | null;
   itemTotal: number;
   visitFee: number;
@@ -25,6 +26,8 @@ export type Booking = Slot & {
   methodDiscount: number;
   total: number;
   proName: string | null;
+  /** Only while the job is on. */
+  proPhone: string | null;
   startOtp: string;
   rating: number | null;
 };
@@ -32,7 +35,7 @@ export type Booking = Slot & {
 export type NewBooking = Slot & {
   items: { serviceId: string; package: string | null; qty: number }[];
   contactName: string;
-  address: string;
+  addressId: number;
   paymentMethod: PaymentMethod;
   coupon: string | null;
   expectedTotal: number;
@@ -40,35 +43,8 @@ export type NewBooking = Slot & {
   clientRef: string;
 };
 
-/** `status` is the HTTP status, or 0 if the server couldn't be reached. */
-export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-  }
-}
-
-async function call<T>(token: string, path: string, body?: object): Promise<T> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    const res = await fetch(`${API_URL}/bookings${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: body && JSON.stringify(body),
-      signal: ctrl.signal,
-    });
-    const json = await res.json().catch(() => null);
-    if (res.ok) return json as T;
-    // Validation errors come back as a list; those aren't readable to a customer.
-    const detail = typeof json?.detail === 'string' ? json.detail : 'Something went wrong. Please check the details and try again.';
-    throw new ApiError(detail, res.status);
-  } catch (e) {
-    if (e instanceof ApiError) throw e;
-    throw new ApiError("Couldn't reach Fixora. Check your connection and try again.", 0);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const call = <T>(token: string, path: string, body?: object) =>
+  request<T>(token, body ? 'POST' : 'GET', `/bookings${path}`, body);
 
 export const bookingsApi = {
   list: (token: string) => call<Booking[]>(token, ''),
@@ -77,6 +53,4 @@ export const bookingsApi = {
   reschedule: (token: string, code: string, slot: Slot) => call<Booking>(token, `/${code}/reschedule`, slot),
   rate: (token: string, code: string, r: { rating: number; tags: string[]; review: string }) =>
     call<Booking>(token, `/${code}/rate`, r),
-  /** Development only: stands in for the partner app moving the job along. */
-  devAdvance: (token: string, code: string) => call<Booking>(token, `/${code}/dev-advance`, {}),
 };

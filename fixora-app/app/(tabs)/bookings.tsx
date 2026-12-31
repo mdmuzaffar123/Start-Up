@@ -5,8 +5,8 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen } from '@/components/Screen';
 import { Text, Card, Row, Avatar, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { useAuth } from '@/store/auth';
-import { bookingTitle, canBook, groupBookings, isChangeable, useBooking } from '@/store/booking';
+import { isLoggedIn, useAuth } from '@/store/auth';
+import { bookingTitle, groupBookings, isChangeable, useBooking } from '@/store/booking';
 import type { Booking, BookingStatus } from '@/lib/bookings';
 import { confirmAction, notify } from '@/lib/dialog';
 import { formatSlot } from '@/lib/slots';
@@ -37,7 +37,7 @@ export default function Bookings() {
   const [tab, setTab] = useState(0);
   const { bookings, error, refresh } = useBooking();
   useAuth((s) => s.token); // re-render on login and logout
-  const loggedIn = canBook();
+  const loggedIn = isLoggedIn();
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 

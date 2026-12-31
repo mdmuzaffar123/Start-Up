@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, TextInput, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Button, Row } from '@/components/ui';
@@ -9,6 +9,7 @@ import { useAuth } from '@/store/auth';
 import { requestOtp } from '@/lib/auth';
 
 export default function Login() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const valid = phone.replace(/\D/g, '').length === 10;
@@ -24,7 +25,7 @@ export default function Login() {
       useAuth.getState().setPending(e164, null, true);
     } finally {
       setBusy(false);
-      router.push('/otp');
+      router.push({ pathname: '/otp', params: { next } });
     }
   };
 
@@ -64,9 +65,9 @@ export default function Login() {
           <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
         </Row>
 
-        <Social provider="google" onPress={() => router.replace('/location')} />
+        <Social provider="google" onPress={() => router.replace('/(tabs)')} />
         <View style={{ height: 12 }} />
-        <Social provider="apple" onPress={() => router.replace('/location')} />
+        <Social provider="apple" onPress={() => router.replace('/(tabs)')} />
 
         <View style={{ flex: 1 }} />
         <Text variant="caption" center color={C.faint} style={{ marginBottom: 8 }}>

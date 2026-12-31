@@ -9,6 +9,7 @@ import { Icon } from '@/components/Icon';
 import { useCatalog } from '@/store/catalog';
 import { offers, trustPoints } from '@/data/offers';
 import { useProfile } from '@/store/profile';
+import { useDefaultAddress } from '@/store/addresses';
 import { useT } from '@/store/i18n';
 import { inr } from '@/lib/money';
 
@@ -17,15 +18,10 @@ function greetingKey() {
   return h < 12 ? 'greeting_morning' : h < 17 ? 'greeting_afternoon' : 'greeting_evening';
 }
 
-function shortAddress(address: string) {
-  const parts = address.split(',').map((s) => s.trim()).filter(Boolean);
-  const pick = parts.length >= 3 ? parts.slice(1, 3) : parts.slice(0, 2);
-  return pick.join(', ') || address;
-}
-
 export default function Home() {
   const t = useT();
-  const { initials, photoUri, name, address } = useProfile();
+  const { initials, photoUri, name } = useProfile();
+  const address = useDefaultAddress();
   const firstName = name.trim().split(' ')[0];
   const categories = useCatalog((s) => s.categories);
   const services = useCatalog((s) => s.services);
@@ -38,10 +34,10 @@ export default function Home() {
         <Row style={{ gap: 12 }}>
           <Pressable onPress={() => router.push('/location')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1 }}>
-              <Text variant="caption" color={C.muted}>{t(greetingKey())}, {firstName} 👋</Text>
+              <Text variant="caption" color={C.muted}>{t(greetingKey())}{firstName ? `, ${firstName}` : ''} 👋</Text>
               <Row style={{ gap: 5, marginTop: 2 }}>
                 <Icon name="pin" size={15} color={C.brand} />
-                <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{shortAddress(address)}</Text>
+                <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{address ? `${address.label} · ${address.area}` : 'Add your address'}</Text>
                 <View style={{ transform: [{ rotate: '90deg' }] }}>
                   <Icon name="chevron" size={15} color={C.muted} />
                 </View>
@@ -71,7 +67,7 @@ export default function Home() {
         {/* Offers — managed from the admin panel */}
         <Row style={{ paddingHorizontal: space.screen, justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
           <Text variant="h2">Offers for you</Text>
-          <Text variant="small" color={C.muted}>Sector 62</Text>
+          {!!address && <Text variant="small" color={C.muted}>{address.area}</Text>}
         </Row>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 12 }}>
           {offers.map((o) => (
@@ -134,7 +130,7 @@ export default function Home() {
         {/* Most booked */}
         <View style={{ paddingHorizontal: space.screen, marginBottom: 12 }}>
           <Text variant="h2">Most booked near you</Text>
-          <Text variant="small" color={C.muted}>Sector 62 · this week</Text>
+          <Text variant="small" color={C.muted}>This week</Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 12 }}>
           {popular.map((p) => (

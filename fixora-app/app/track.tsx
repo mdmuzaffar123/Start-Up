@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { View, Pressable, ScrollView, Animated, Easing, Dimensions } from 'react-native';
+import { View, Pressable, ScrollView, Animated, Easing, Dimensions, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,7 +10,6 @@ import { Icon } from '@/components/Icon';
 import { activeBooking, bookingTitle, useBooking } from '@/store/booking';
 import type { Booking, BookingStatus } from '@/lib/bookings';
 import { formatMoment, formatSlot } from '@/lib/slots';
-import { notify } from '@/lib/dialog';
 
 const FLOW: BookingStatus[] = ['confirmed', 'assigned', 'on_the_way', 'in_progress', 'completed'];
 
@@ -159,8 +158,8 @@ function TrackBooking({ booking }: { booking: Booking }) {
           </Row>
 
           <Row style={{ gap: 9, marginTop: 14, marginBottom: 18 }}>
-            <Pressable onPress={() => router.push('/support')} style={{ flex: 1, height: 42, borderRadius: radius.md, backgroundColor: C.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
-              <Icon name="phone" size={16} color={C.surface} /><Text variant="smallStrong" color={C.surface}>Call</Text>
+            <Pressable accessibilityLabel={booking.proPhone ? `Call ${pro}` : 'Contact support'} onPress={() => (booking.proPhone ? Linking.openURL(`tel:${booking.proPhone}`) : router.push('/support'))} style={{ flex: 1, height: 42, borderRadius: radius.md, backgroundColor: C.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+              <Icon name="phone" size={16} color={C.surface} /><Text variant="smallStrong" color={C.surface}>{booking.proPhone ? 'Call' : 'Support'}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/(tabs)/assistant')} style={{ flex: 1, height: 42, borderRadius: radius.md, borderWidth: 1.5, borderColor: C.borderStrong, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
               <Icon name="chat" size={16} /><Text variant="smallStrong">Chat</Text>
@@ -207,16 +206,6 @@ function TrackBooking({ booking }: { booking: Booking }) {
             />
           )}
 
-          {/* Development builds only: there is no partner app yet to move the job along. */}
-          {__DEV__ && FLOW.indexOf(booking.status) >= 0 && booking.status !== 'completed' && (
-            <Button
-              title="Dev: move to next step"
-              kind="secondary"
-              full
-              style={{ marginTop: 14 }}
-              onPress={() => useBooking.getState().devAdvance(booking.code).catch((e) => notify("Couldn't update", e.message))}
-            />
-          )}
         </ScrollView>
       </View>
     </SafeAreaView>

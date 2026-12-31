@@ -1,10 +1,11 @@
 """Bookings and the services in them."""
 from datetime import date as date_, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.models.partner import Partner
 
 # A booking moves through these in order; it can be cancelled before "on_the_way".
 STATUS_FLOW = ["confirmed", "assigned", "on_the_way", "in_progress", "completed"]
@@ -32,7 +33,8 @@ class Booking(Base):
     address: Mapped[str] = mapped_column(String(300))
 
     payment_method: Mapped[str] = mapped_column(String(10))  # later | upi | card | wallet
-    # Stays "due" until a payment gateway confirms the money. Never set it from the app.
+    # due -> collected (the worker says the customer paid them). A payment gateway
+    # will add "paid", which must only ever be set by the gateway.
     payment_status: Mapped[str] = mapped_column(String(10), default="due")
     coupon: Mapped[str | None] = mapped_column(String(20), nullable=True)
     item_total: Mapped[int] = mapped_column(Integer)
@@ -42,7 +44,12 @@ class Booking(Base):
     method_discount: Mapped[int] = mapped_column(Integer)
     total: Mapped[int] = mapped_column(Integer)
 
-    pro_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    partner_id: Mapped[int | None] = mapped_column(ForeignKey("partners.user_id"), nullable=True, index=True)
+    partner: Mapped[Partner | None] = relationship(lazy="joined")
+    payout: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # what the worker earns
+    area: Mapped[str] = mapped_column(String(110), server_default=text("''"))  # address without the door
+    code_tries: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    code_locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     start_otp: Mapped[str] = mapped_column(String(4))
 
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -53,6 +60,16 @@ class Booking(Base):
     items: Mapped[list["BookingItem"]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", order_by="BookingItem.id"
     )
+
+    @property
+    def pro_name(self) -> str | None:
+        return self.partner.name if self.partner else None
+
+    @property
+    def pro_phone(self) -> str | None:
+        """Shared with the customer only while the job is on."""
+        on = self.status in ("assigned", "on_the_way", "in_progress")
+        return self.partner.phone if self.partner and on else None
 
 
 class BookingItem(Base):

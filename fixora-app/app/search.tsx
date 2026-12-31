@@ -69,7 +69,7 @@ export default function Search() {
         ))}
       </View>
 
-      <Overline>Trending in Sector 62</Overline>
+      <Overline>Trending near you</Overline>
       <View style={{ paddingHorizontal: space.screen, gap: 9 }}>
         {trending.map((t) => (
           <Pressable key={t.rank} onPress={() => router.push('/category/cleaning')} style={{ backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: radius.card, padding: 13, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

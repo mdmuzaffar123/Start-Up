@@ -9,10 +9,13 @@ DAYS_AHEAD = 5  # today + the next 4 days
 LEAD_MINUTES = 60  # a visit can't start sooner than this
 
 
+def starts_at(day: date, time: str) -> datetime:
+    hour, minute = map(int, time.split(":"))
+    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=IST)
+
+
 def is_bookable(day: date, time: str, now: datetime | None = None) -> bool:
     now = (now or datetime.now(IST)).astimezone(IST)
     if time not in SLOT_TIMES or not 0 <= (day - now.date()).days < DAYS_AHEAD:
         return False
-    hour, minute = map(int, time.split(":"))
-    start = datetime(day.year, day.month, day.day, hour, minute, tzinfo=IST)
-    return start - now >= timedelta(minutes=LEAD_MINUTES)
+    return starts_at(day, time) - now >= timedelta(minutes=LEAD_MINUTES)

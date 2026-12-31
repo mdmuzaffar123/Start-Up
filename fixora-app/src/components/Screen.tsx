@@ -7,6 +7,12 @@ import { color as C, space, type as T, TOUCH } from '@/theme/tokens';
 import { Text, Row } from './ui';
 import { Icon } from './Icon';
 
+/** Back one screen, or home if this screen was opened directly. */
+export function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/(tabs)');
+}
+
 /** Fixed header with optional back button and right slot. */
 export function Header({
   title,
@@ -38,7 +44,7 @@ export function Header({
         accessibilityRole="button"
         accessibilityLabel="Go back"
         hitSlop={10}
-        onPress={() => (onBack ? onBack() : router.back())}
+        onPress={() => (onBack ? onBack() : goBack())}
         style={{ width: TOUCH, height: TOUCH, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="back" color={fg} />
@@ -83,6 +89,8 @@ export function Screen({
           style={{ flex: 1 }}
           contentContainerStyle={[{ paddingBottom: 24 }, contentStyle]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
         >
           {children}
         </ScrollView>

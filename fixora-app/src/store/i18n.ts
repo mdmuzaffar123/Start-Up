@@ -51,6 +51,7 @@ const en: Dict = {
   m_bookings: 'My bookings',
   m_saved: 'Saved services',
   m_addresses: 'Saved addresses',
+  m_partner: 'Work with Fixora',
   m_reviews: 'My reviews & photos',
   m_warranty: 'Warranty claims',
   m_payment: 'Payment methods',

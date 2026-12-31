@@ -8,10 +8,12 @@ import { Icon } from '@/components/Icon';
 import { DatePicker, TimePicker } from '@/components/SlotPicker';
 import { useCart, computeBill, linePrice } from '@/store/cart';
 import { useCatalog } from '@/store/catalog';
-import { useBooking, canBook } from '@/store/booking';
-import { useAuth } from '@/store/auth';
+import { useBooking } from '@/store/booking';
+import { isLoggedIn, useAuth } from '@/store/auth';
+import { addressText, useDefaultAddress } from '@/store/addresses';
 import { useProfile } from '@/store/profile';
-import { ApiError, type PaymentMethod } from '@/lib/bookings';
+import { ApiError } from '@/lib/client';
+import type { PaymentMethod } from '@/lib/bookings';
 import { firstOpenSlot, formatSlot, isOpen } from '@/lib/slots';
 import { inr } from '@/lib/money';
 
@@ -33,9 +35,10 @@ export default function Checkout() {
   const { lines, coupon, isPlus, setQty, applyCoupon } = useCart();
   const bill = computeBill(lines, coupon, isPlus);
   const [slot, setSlot] = useState(firstOpenSlot);
-  const { name, phone, address } = useProfile();
+  const { name, phone } = useProfile();
+  const address = useDefaultAddress();
   useAuth((s) => s.token); // re-render when the user logs in
-  const loggedIn = canBook();
+  const loggedIn = isLoggedIn();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,19 +61,22 @@ export default function Checkout() {
 
   const next = () => {
     if (step === 'cart') setStep('slot');
-    else if (step === 'slot') setStep('pay');
-    else if (!loggedIn) router.push('/login');
-    else placeBooking();
+    else if (step === 'pay') placeBooking();
+    else if (!loggedIn) router.push({ pathname: '/login', params: { next: 'checkout' } });
+    else if (!address) router.push('/location');
+    else if (!name) router.push('/profile-edit');
+    else setStep('pay');
   };
 
   // A retry of the same order reuses its reference, so the server can't book it twice.
   const order = useRef({ key: '', ref: '' });
   const placeBooking = async () => {
+    if (!address) return;
     const details = {
       items: lines.map((l) => ({ serviceId: l.id, package: l.pkg, qty: l.qty })),
       ...slot,
       contactName: name,
-      address,
+      addressId: address.id,
       paymentMethod: pay,
       coupon,
       expectedTotal: payTotal,
@@ -100,13 +106,13 @@ export default function Checkout() {
   };
 
   const cta =
-    step === 'cart' ? 'Select slot' : step === 'slot' ? 'Continue' : !loggedIn ? 'Log in to book' : busy ? 'Booking…' : pay === 'later' ? 'Confirm booking' : `Pay ${inr(payTotal)}`;
+    step === 'cart' ? 'Select slot' : step === 'slot' ? (!loggedIn ? 'Log in to book' : !address ? 'Add your address' : !name ? 'Add your name' : 'Continue') : busy ? 'Booking…' : pay === 'later' ? 'Confirm booking' : `Pay ${inr(payTotal)}`;
 
   const blocked =
     busy ||
     lines.length === 0 ||
     (step === 'slot' && !isOpen(slot)) ||
-    (step === 'pay' && loggedIn && !payReady);
+    (step === 'pay' && !payReady);
 
   return (
     <Screen
@@ -200,10 +206,10 @@ export default function Checkout() {
             <Row style={{ gap: 12, alignItems: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: radius.card, padding: 14 }}>
               <Icon name="home" size={19} color={C.brand} />
               <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">Home · {name}</Text>
-                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{address} · {phone}</Text>
+                <Text variant="bodyStrong">{address ? `${address.label}${name ? ` · ${name}` : ''}` : 'No address yet'}</Text>
+                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{address ? `${addressText(address)} · ${phone}` : 'Tell us where to send the professional.'}</Text>
               </View>
-              <Pressable onPress={() => router.push('/profile-edit')}><Text variant="smallStrong" color={C.brandDark}>Change</Text></Pressable>
+              <Pressable onPress={() => router.push('/location')}><Text variant="smallStrong" color={C.brandDark}>{address ? 'Change' : 'Add'}</Text></Pressable>
             </Row>
           </Section>
 

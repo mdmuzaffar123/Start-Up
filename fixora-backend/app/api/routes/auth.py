@@ -14,7 +14,7 @@ from app.api.deps import get_current_user, get_db
 from app.core.config import settings
 from app.core.security import create_access_token, generate_otp
 from app.models.user import OtpCode, User
-from app.schemas.auth import RequestOtpIn, RequestOtpOut, TokenOut, UserOut, VerifyOtpIn
+from app.schemas.auth import ProfileIn, RequestOtpIn, RequestOtpOut, TokenOut, UserOut, VerifyOtpIn
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -60,4 +60,11 @@ def verify_otp(body: VerifyOtpIn, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
+    return user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(body: ProfileIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    user.name, user.email = body.name, body.email
+    db.commit()
     return user

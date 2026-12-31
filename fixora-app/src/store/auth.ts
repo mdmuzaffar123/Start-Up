@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { fetchMe, formatPhone, type AuthUser } from '@/lib/auth';
+import { ApiError, request } from '@/lib/client';
 import { clearSession, loadSession, saveSession } from '@/lib/session';
 import { useProfile } from '@/store/profile';
 
@@ -21,6 +22,7 @@ type AuthState = {
    * up the splash; a rejection that arrives later still logs the user out.
    */
   restore: () => Promise<void>;
+  saveProfile: (p: { name: string; email: string }) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -33,7 +35,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   setPending: (phone, devCode, offline) => set({ phone, devCode, offline }),
   setSession: (token, user) => {
     set({ token, user, devCode: null });
-    useProfile.getState().update({ phone: formatPhone(user.phone) });
+    useProfile.getState().update({ phone: formatPhone(user.phone), name: user.name, email: user.email });
     if (!get().offline) {
       saveSession({ token, user }).catch((e) => console.warn('[auth] could not save session', e));
     }
@@ -56,8 +58,32 @@ export const useAuth = create<AuthState>((set, get) => ({
     );
     await Promise.race([check, new Promise<void>((done) => setTimeout(done, RESTORE_WAIT_MS))]);
   },
+  saveProfile: async (p) => {
+    const user = await asUser((t) => request<AuthUser>(t, 'PATCH', '/auth/me', p));
+    get().setSession(get().token!, user);
+  },
   signOut: async () => {
     set(LOGGED_OUT);
+    useProfile.getState().reset();
     await clearSession().catch((e) => console.warn('[auth] could not clear session', e));
   },
 }));
+
+/** True when there is a real login. The offline demo has no account. */
+export const isLoggedIn = () => !!useAuth.getState().token && !useAuth.getState().offline;
+
+/** Run a request as the current user. A rejected token logs them out. */
+export async function asUser<T>(run: (token: string) => Promise<T>): Promise<T> {
+  const token = useAuth.getState().token;
+  if (!token || !isLoggedIn()) throw new ApiError('Please log in first.', 401);
+  try {
+    const result = await run(token);
+    if (useAuth.getState().token !== token) throw new ApiError('You were logged out.', 401);
+    return result;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401 && useAuth.getState().token === token) {
+      useAuth.getState().signOut();
+    }
+    throw e;
+  }
+}

@@ -28,7 +28,7 @@ class SlotIn(CamelModel):
 class BookingIn(SlotIn):
     items: list[BookingItemIn] = Field(min_length=1, max_length=20)
     contact_name: _text(1, 80)
-    address: _text(5, 300)
+    address_id: int
     payment_method: Literal["later", "upi", "card", "wallet"]
     coupon: str | None = None
     expected_total: int  # what the customer saw; we refuse rather than charge something else
@@ -69,5 +69,6 @@ class BookingOut(CamelModel):
     method_discount: int
     total: int
     pro_name: str | None
+    pro_phone: str | None
     start_otp: str
     rating: int | None

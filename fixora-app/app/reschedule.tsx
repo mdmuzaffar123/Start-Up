@@ -40,6 +40,9 @@ export default function Reschedule() {
       <Card raised>
         <Text variant="bodyStrong">{bookingTitle(booking)}</Text>
         <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>Currently {formatSlot(booking)}</Text>
+        {!!booking.proName && (
+          <Text variant="small" color={C.warnInk} style={{ marginTop: 8 }}>{booking.proName} accepted the current time, so we'll find a professional for the new one.</Text>
+        )}
       </Card>
       {!!error && <Text variant="small" color={C.danger}>{error}</Text>}
       <View style={{ gap: 12 }}>

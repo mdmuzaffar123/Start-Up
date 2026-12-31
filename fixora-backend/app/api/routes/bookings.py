@@ -1,6 +1,5 @@
 """A customer's own bookings. Every endpoint needs a login token."""
 import secrets
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -8,16 +7,18 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.core.config import settings
-from app.models.booking import CANCELLED, CHANGEABLE, STATUS_FLOW, Booking, BookingItem
+from app.api.routes.addresses import own_address
+from app.models.booking import CANCELLED, CHANGEABLE, Booking, BookingItem
 from app.models.catalog import Service
 from app.models.user import User
 from app.schemas.booking import BookingIn, BookingItemIn, BookingOut, RatingIn, SlotIn
-from app.services.pricing import FIRST_BOOKING_COUPON, compute_bill
+from app.services.jobs import change, stamp, unassigned
+from app.services.pricing import FIRST_BOOKING_COUPON, compute_bill, partner_payout
 from app.services.slots import is_bookable
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
+NO_CHANGES = "This booking can't be changed any more"
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0/O, 1/I/L: codes get read out on calls
 
 
@@ -29,23 +30,11 @@ def _conflict(message: str) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, message)
 
 
-def _set_status(booking: Booking, new: str) -> None:
-    booking.status = new
-    # Reassign: SQLAlchemy doesn't notice changes made inside a JSON value.
-    booking.history = {**(booking.history or {}), new: datetime.now(timezone.utc).isoformat(timespec="seconds")}
-
-
 def _own_booking(code: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Booking:
     """The booking, only if it belongs to the caller. Someone else's looks like it doesn't exist."""
     booking = db.scalars(select(Booking).where(Booking.code == code, Booking.user_id == user.id)).first()
     if not booking:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
-    return booking
-
-
-def _changeable_booking(booking: Booking = Depends(_own_booking)) -> Booking:
-    if booking.status not in CHANGEABLE:
-        raise _conflict("This booking can't be changed any more")
     return booking
 
 
@@ -84,6 +73,7 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
         return already
 
     _check_slot(body)
+    address = own_address(db, user, body.address_id)
     items = [_priced_item(line, db) for line in body.items]
 
     if body.coupon is not None:
@@ -105,7 +95,8 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
         time=body.time,
         contact_name=body.contact_name,
         phone=user.phone,
-        address=body.address,
+        address=f"{address.line}, {address.area} {address.pincode}",
+        area=f"{address.area} {address.pincode}",
         payment_method=body.payment_method,
         coupon=body.coupon,
         item_total=bill.item_total,
@@ -114,10 +105,11 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
         tax=bill.tax,
         method_discount=bill.method_discount,
         total=bill.total,
+        payout=partner_payout(bill.item_total),
+        history=stamp(None, "confirmed"),
         start_otp=f"{secrets.randbelow(10_000):04d}",
         items=items,
     )
-    _set_status(booking, "confirmed")
     db.add(booking)
     try:
         db.commit()
@@ -143,18 +135,15 @@ def get_booking(booking: Booking = Depends(_own_booking)):
 
 
 @router.post("/{code}/cancel", response_model=BookingOut)
-def cancel_booking(booking: Booking = Depends(_changeable_booking), db: Session = Depends(get_db)):
-    _set_status(booking, CANCELLED)
-    db.commit()
-    return booking
+def cancel_booking(booking: Booking = Depends(_own_booking), db: Session = Depends(get_db)):
+    return change(db, booking, CHANGEABLE, NO_CHANGES, status=CANCELLED, history=stamp(booking.history, CANCELLED))
 
 
 @router.post("/{code}/reschedule", response_model=BookingOut)
-def reschedule_booking(body: SlotIn, booking: Booking = Depends(_changeable_booking), db: Session = Depends(get_db)):
+def reschedule_booking(body: SlotIn, booking: Booking = Depends(_own_booking), db: Session = Depends(get_db)):
+    """A worker agreed to the old time, not the new one, so the job goes back to the open list."""
     _check_slot(body)
-    booking.date, booking.time = body.date, body.time
-    db.commit()
-    return booking
+    return change(db, booking, CHANGEABLE, NO_CHANGES, date=body.date, time=body.time, **unassigned(booking.history))
 
 
 @router.post("/{code}/rate", response_model=BookingOut)
@@ -164,16 +153,3 @@ def rate_booking(body: RatingIn, booking: Booking = Depends(_own_booking), db: S
     booking.rating, booking.review_tags, booking.review = body.rating, body.tags, body.review
     db.commit()
     return booking
-
-
-if settings.ENV == "dev":
-
-    @router.post("/{code}/dev-advance", response_model=BookingOut)
-    def dev_advance(booking: Booking = Depends(_own_booking), db: Session = Depends(get_db)):
-        """DEV ONLY: move the job to its next status, standing in for the partner app."""
-        if booking.status not in STATUS_FLOW[:-1]:
-            raise _conflict("This booking is already finished")
-        _set_status(booking, STATUS_FLOW[STATUS_FLOW.index(booking.status) + 1])
-        booking.pro_name = booking.pro_name or "Rohit Kumar"
-        db.commit()
-        return booking

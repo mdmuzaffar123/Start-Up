@@ -12,8 +12,8 @@ import { useAuth } from '@/store/auth';
 export default function Onboarding() {
   // Read once: this screen stays mounted under the login flow, and must not
   // redirect when the user logs in from there.
-  const [loggedIn] = useState(() => !!useAuth.getState().token);
-  if (loggedIn) return <Redirect href="/(tabs)" />;
+  const [session] = useState(() => useAuth.getState());
+  if (session.token) return <Redirect href={session.user?.role === 'partner' ? '/partner' : '/(tabs)'} />;
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.brandDark }}>
@@ -52,7 +52,7 @@ export default function Onboarding() {
             kind="secondary"
             full
             right={<Icon name="chevron" size={16} color={C.ink} />}
-            onPress={() => router.push('/partner/register')}
+            onPress={() => router.push('/partner')}
           />
         </View>
       </View>

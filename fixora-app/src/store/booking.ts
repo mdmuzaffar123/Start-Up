@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { ApiError, bookingsApi, type Booking, type NewBooking } from '@/lib/bookings';
+import { bookingsApi, type Booking, type NewBooking } from '@/lib/bookings';
 import type { Slot } from '@/lib/slots';
-import { useAuth } from '@/store/auth';
+import { asUser, isLoggedIn, useAuth } from '@/store/auth';
 
 type BookingState = {
   /** The logged-in user's bookings; null until first loaded. */
@@ -13,27 +13,9 @@ type BookingState = {
   cancel: (code: string) => Promise<Booking>;
   reschedule: (code: string, slot: Slot) => Promise<Booking>;
   rate: (code: string, r: { rating: number; tags: string[]; review: string }) => Promise<Booking>;
-  devAdvance: (code: string) => Promise<Booking>;
   /** Forget everything, on log out. */
   reset: () => void;
 };
-
-/** True when there is a real login. The offline demo has no account to book with. */
-export const canBook = () => !!useAuth.getState().token && !useAuth.getState().offline;
-
-/** Run a request as the current user. A rejected token logs them out. */
-async function asUser<T>(run: (token: string) => Promise<T>): Promise<T> {
-  const token = useAuth.getState().token;
-  if (!token || !canBook()) throw new ApiError('Please log in first.', 401);
-  try {
-    return await run(token);
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401 && useAuth.getState().token === token) {
-      useAuth.getState().signOut();
-    }
-    throw e;
-  }
-}
 
 export const useBooking = create<BookingState>((set, get) => {
   /** Run a change, then put the server's version of the booking in the list. */
@@ -48,7 +30,7 @@ export const useBooking = create<BookingState>((set, get) => {
     bookings: null,
     error: null,
     refresh: async () => {
-      if (!canBook()) return;
+      if (!isLoggedIn()) return;
       const token = useAuth.getState().token;
       const before = get().bookings;
       try {
@@ -63,7 +45,6 @@ export const useBooking = create<BookingState>((set, get) => {
     cancel: (code) => change((t) => bookingsApi.cancel(t, code)),
     reschedule: (code, slot) => change((t) => bookingsApi.reschedule(t, code, slot)),
     rate: (code, r) => change((t) => bookingsApi.rate(t, code, r)),
-    devAdvance: (code) => change((t) => bookingsApi.devAdvance(t, code)),
     reset: () => set({ bookings: null, error: null }),
   };
 });

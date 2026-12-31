@@ -1,0 +1,38 @@
+"""Moving a booking from one status to the next, safely.
+
+Customers and workers change the same booking at the same time, so every change
+is a single UPDATE that only applies if the booking is still in the state we
+think it is. Reading, checking, then writing would let two workers take one job.
+"""
+from datetime import datetime, timezone
+
+from fastapi import HTTPException, status
+from sqlalchemy import update
+from sqlalchemy.orm import Session
+
+from app.models.booking import Booking
+
+
+def stamp(history: dict | None, new: str) -> dict:
+    return {**(history or {}), new: datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+
+def change(db: Session, booking: Booking, allowed: set[str], error: str, *conditions, **values) -> Booking:
+    """Apply `values` if the booking is still in an `allowed` status, else 409 with `error`."""
+    done = db.execute(
+        update(Booking)
+        .where(Booking.id == booking.id, Booking.status.in_(allowed), *conditions)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    if done.rowcount != 1:
+        raise HTTPException(status.HTTP_409_CONFLICT, error)
+    db.refresh(booking)
+    return booking
+
+
+def unassigned(history: dict | None) -> dict:
+    """Values that put a booking back in the open list."""
+    kept = {k: v for k, v in (history or {}).items() if k != "assigned"}
+    return {"status": "confirmed", "partner_id": None, "history": kept}

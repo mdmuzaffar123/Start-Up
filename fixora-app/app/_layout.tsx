@@ -7,6 +7,8 @@ import { SplashScreen } from '@/components/SplashScreen';
 import { useCatalog } from '@/store/catalog';
 import { useAuth } from '@/store/auth';
 import { useBooking } from '@/store/booking';
+import { useAddresses } from '@/store/addresses';
+import { usePartner } from '@/store/partner';
 import {
   useFonts,
   SpaceGrotesk_600SemiBold,
@@ -45,12 +47,17 @@ export default function RootLayout() {
 
   const ready = loaded && minPlayed && sessionReady;
 
-  // Bookings belong to the logged-in user: load them on login, drop them on logout.
+  // This data belongs to the logged-in user: load them on login, drop them on logout.
   const token = useAuth((s) => s.token);
   useEffect(() => {
     if (!token) return;
     useBooking.getState().refresh();
-    return () => useBooking.getState().reset();
+    useAddresses.getState().refresh();
+    return () => {
+      useBooking.getState().reset();
+      useAddresses.getState().reset();
+      usePartner.getState().reset();
+    };
   }, [token]);
 
   // Whenever the session ends (log out, or the server rejects it), go to login.

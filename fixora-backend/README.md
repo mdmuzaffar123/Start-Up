@@ -48,10 +48,32 @@ The first run auto-creates the SQLite database `fixora.db` and seeds the catalog
 | POST | `/bookings/{code}/reschedule` | Move it (until the professional sets off) |
 | POST | `/bookings/{code}/cancel` | Cancel it (until the professional sets off) |
 | POST | `/bookings/{code}/rate` | Rate a completed job |
-| POST | `/bookings/{code}/dev-advance` | `ENV=dev` only: move the job to its next status |
+| PATCH | `/auth/me` | Change my name and email |
+| GET, POST | `/addresses` | My saved addresses; add one |
+| POST | `/addresses/{id}/default` | Use this address for visits |
+| DELETE | `/addresses/{id}` | Remove an address |
+| GET | `/partner/me` | My professional account, or `null` |
+| POST | `/partner/register` | Register as a professional (starts as `pending`) |
+| POST | `/partner/online` | Go online or offline |
+| GET | `/partner/jobs` | Open jobs I can take, and my jobs |
+| POST | `/partner/jobs/{code}/accept` | Take a job (only one worker can) |
+| POST | `/partner/jobs/{code}/release` | Give it back before setting off |
+| POST | `/partner/jobs/{code}/set-off` | On the way (on the day of the visit; any day in dev) |
+| POST | `/partner/jobs/{code}/start` | Start, with the customer's 4-digit code |
+| POST | `/partner/jobs/{code}/complete` | Finish, and say whether the customer paid |
+| GET | `/partner/earnings` | Earnings, and what is owed to Fixora |
+| POST | `/partner/dev-approve` | `ENV=dev` only: approve my own registration |
 
-All `/bookings` endpoints need `Authorization: Bearer <token>`. No payment gateway is connected,
-so `paymentStatus` is always `due`.
+Everything except health, catalog and OTP needs `Authorization: Bearer <token>`. No payment
+gateway is connected: `paymentStatus` is `due` until the worker says the customer paid (`collected`).
+
+## Approving workers
+Until there is an admin panel, review registrations from this folder. Check the person's ID first.
+```bash
+python -m app.admin list
+python -m app.admin approve +919876543210
+python -m app.admin reject  +919876543210
+```
 
 ## Tests
 ```bash
@@ -63,12 +85,13 @@ python -m unittest      # uses a temporary database, not your fixora.db
 app/
   main.py              FastAPI app, CORS, startup (create tables + seed)
   core/                config (.env), database engine, security (JWT, OTP)
-  models/              SQLAlchemy tables (User, OtpCode, Category, Service, Booking)
+  models/              SQLAlchemy tables (User, OtpCode, Address, Partner, Booking, Category, Service)
   schemas/             Pydantic request/response shapes
   api/
     deps.py            get_db, get_current_user
-    routes/            health, auth, catalog, bookings
-  services/            pricing and bookable slots (mirrored in the app)
+    routes/            health, auth, catalog, bookings, addresses, partner
+  services/            pricing, bookable slots (both mirrored in the app), job status changes
+  admin.py             approve or reject workers from the command line
   db/seed.py           Seed catalog (matches the app's mock data)
 ```
 
@@ -78,5 +101,5 @@ app/
 3. (Recommended) add Alembic for migrations instead of auto `create_all`.
 
 ## Next up
-Partner app API, payments (Razorpay), wallet, ratings, live tracking (WebSockets), FCM push.
+Payments (Razorpay), wallet, ratings, live tracking (WebSockets), FCM push.
 SMS: wire a provider (MSG91 / Twilio) where the `TODO` is in `app/api/routes/auth.py`.

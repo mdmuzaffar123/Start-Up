@@ -13,6 +13,9 @@ FIRST_BOOKING_COUPON = "FIXORA20"
 COUPON_PERCENT = 20
 COUPON_MAX = 400
 
+# Fixora's share of each job, from the undiscounted price: Fixora pays for coupons.
+PLATFORM_FEE_PERCENT = 18
+
 # TODO: replace with a real membership check once Plus can be bought. The app
 # currently shows every customer as a Plus member, with the visit fee waived.
 EVERYONE_IS_PLUS = True
@@ -31,6 +34,10 @@ class Bill:
 def percent(amount: int, pct: int) -> int:
     """Percentage of a non-negative amount, rounded half up."""
     return (amount * pct + 50) // 100
+
+
+def partner_payout(item_total: int) -> int:
+    return item_total - percent(item_total, PLATFORM_FEE_PERCENT)
 
 
 def compute_bill(item_total: int, coupon: str | None, payment_method: str) -> Bill:

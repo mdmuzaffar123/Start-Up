@@ -32,7 +32,7 @@ function invoiceFor(b: Booking) {
   };
 }
 
-const paymentLine = (b: Booking) => `${PAYMENT_LABEL[b.paymentMethod]} — ${b.paymentStatus === 'paid' ? 'paid' : 'payment due'}`;
+const paymentLine = (b: Booking) => `${PAYMENT_LABEL[b.paymentMethod]} — ${b.paymentStatus === 'collected' ? 'paid to the professional' : 'payment due'}`;
 
 export default function Rate() {
   const { code } = useLocalSearchParams<{ code?: string }>();

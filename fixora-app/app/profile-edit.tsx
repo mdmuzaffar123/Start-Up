@@ -1,19 +1,25 @@
 import React, { useState } from 'react';
-import { View, TextInput, Pressable, Image, Alert } from 'react-native';
+import { View, Pressable, Image, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
-import { Screen, Header } from '@/components/Screen';
+import { Screen, Header, goBack } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { useProfile } from '@/store/profile';
+import { Field } from '@/components/Field';
+import { initialsOf, useProfile } from '@/store/profile';
+import { addressText, useDefaultAddress } from '@/store/addresses';
+import { isLoggedIn, useAuth } from '@/store/auth';
+import { notify } from '@/lib/dialog';
 
 export default function ProfileEdit() {
   const profile = useProfile();
   const [name, setName] = useState(profile.name);
-  const [phone, setPhone] = useState(profile.phone);
   const [email, setEmail] = useState(profile.email);
-  const [address, setAddress] = useState(profile.address);
+  const [busy, setBusy] = useState(false);
+  const address = useDefaultAddress();
+  const loggedIn = isLoggedIn();
+  const emailOk = !email.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
   const [photo, setPhoto] = useState<string | null>(profile.photoUri);
 
   const pickPhoto = async () => {
@@ -31,21 +37,31 @@ export default function ProfileEdit() {
     if (!res.canceled) setPhoto(res.assets[0].uri);
   };
 
-  const save = () => {
-    profile.update({ name: name.trim(), phone, email: email.trim(), address, photoUri: photo });
-    router.back();
+  const save = async () => {
+    setBusy(true);
+    try {
+      await useAuth.getState().saveProfile({ name: name.trim(), email: email.trim() });
+      profile.update({ photoUri: photo });
+      goBack();
+    } catch (e) {
+      notify("Couldn't save your profile", (e as Error).message);
+      setBusy(false);
+    }
   };
 
-  const initials = (() => {
-    const p = name.trim().split(/\s+/);
-    return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || 'U';
-  })();
+  const initials = initialsOf(name);
 
   return (
     <Screen
       edges={['top']}
       header={<Header title="Edit profile" />}
-      footer={<Button title="Save changes" full disabled={name.trim().length < 2} onPress={save} />}
+      footer={
+        loggedIn ? (
+          <Button title={busy ? 'Saving…' : 'Save changes'} full disabled={busy || name.trim().length < 2 || !emailOk} onPress={save} />
+        ) : (
+          <Button title="Log in" full onPress={() => router.replace('/login')} />
+        )
+      }
     >
       <View style={{ alignItems: 'center', paddingVertical: 24 }}>
         <Pressable onPress={pickPhoto} accessibilityLabel="Change profile photo">
@@ -65,50 +81,21 @@ export default function ProfileEdit() {
 
       <Card raised style={{ marginHorizontal: space.lg }}>
         <Field label="Full name" value={name} onChange={setName} placeholder="Your name" />
-        <Field label="Mobile number" value={phone} onChange={setPhone} placeholder="+91 ..." keyboardType="phone-pad" />
-        <Field label="Email" value={email} onChange={setEmail} placeholder="you@email.com" keyboardType="email-address" />
-        <Field label="Default address" value={address} onChange={setAddress} placeholder="Flat, society, area, pincode" multiline last />
+        <Field label="Mobile number" value={profile.phone} onChange={() => {}} editable={false} />
+        <Field label="Email (for invoices, optional)" value={email} onChange={setEmail} placeholder="you@email.com" keyboardType="email-address" />
+        <Pressable accessibilityRole="button" onPress={() => router.push('/location')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="pin" size={18} color={C.muted} />
+          <View style={{ flex: 1 }}>
+            <Text variant="smallStrong" color={C.muted}>Address</Text>
+            <Text variant="small" style={{ marginTop: 3 }}>{address ? addressText(address) : 'Add your address'}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={C.hint} />
+        </Pressable>
       </Card>
 
       <Text variant="caption" color={C.faint} style={{ paddingHorizontal: space.xxl, textAlign: 'center', marginTop: 16 }}>
-        Changing your number sends a new OTP to verify it. Your address is used to match nearby professionals.
+        You log in with your mobile number, so it can't be changed here.
       </Text>
     </Screen>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  placeholder,
-  keyboardType,
-  multiline,
-  last,
-}: {
-  label: string;
-  value: string;
-  onChange: (t: string) => void;
-  placeholder: string;
-  keyboardType?: any;
-  multiline?: boolean;
-  last?: boolean;
-}) {
-  return (
-    <View style={{ marginBottom: last ? 0 : 16 }}>
-      <Text variant="smallStrong" color={C.muted} style={{ marginBottom: 7 }}>{label}</Text>
-      <View style={{ borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface, borderRadius: radius.md, minHeight: 48, paddingHorizontal: 13, justifyContent: 'center' }}>
-        <TextInput
-          value={value}
-          onChangeText={onChange}
-          placeholder={placeholder}
-          placeholderTextColor={C.faint}
-          keyboardType={keyboardType}
-          multiline={multiline}
-          autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
-          style={{ fontFamily: 'Inter_500Medium', fontSize: 15, color: C.ink, paddingVertical: multiline ? 12 : 0, textAlignVertical: multiline ? 'top' : 'center' }}
-        />
-      </View>
-    </View>
   );
 }

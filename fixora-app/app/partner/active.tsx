@@ -1,109 +1,183 @@
 import React, { useState } from 'react';
-import { View, Pressable } from 'react-native';
-import { router } from 'expo-router';
+import { View, Pressable, Linking } from 'react-native';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen } from '@/components/Screen';
 import { Text, Card, Row, Button, Avatar } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { Field } from '@/components/Field';
+import { useCatalog } from '@/store/catalog';
+import { initialsOf } from '@/store/profile';
+import { isActiveJob, jobTitle, usePartner, usePartnerRefresh, type MyJob } from '@/store/partner';
+import { confirmAction, notify } from '@/lib/dialog';
+import { formatSlot } from '@/lib/slots';
+import { inr } from '@/lib/money';
 
-const TASKS = ['Living room + balcony', 'Bedroom 1', 'Bedroom 2', 'Bathroom 1 descaling', 'Bathroom 2 descaling', 'Kitchen slab + cabinets'];
+const TITLE: Record<MyJob['status'], string> = {
+  confirmed: 'Job',
+  assigned: 'Accepted',
+  on_the_way: 'On the way',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  cancelled: 'Cancelled by the customer',
+};
 
+/** A job this worker has accepted, from setting off to getting paid. */
 export default function PartnerActive() {
-  const [done, setDone] = useState([true, true, true, true, false, false]);
-  const count = done.filter(Boolean).length;
-  const pct = Math.round((count / TASKS.length) * 100);
+  usePartnerRefresh();
+  const { code } = useLocalSearchParams<{ code: string }>();
+  const job = usePartner((s) => s.mine.find((j) => j.code === code));
+  if (!job) return <Redirect href="/partner" />;
+  return <ActiveJob job={job} />;
+}
+
+function ActiveJob({ job }: { job: MyJob }) {
+  const { release, setOff, start, complete } = usePartner();
+  const serviceById = useCatalog((s) => s.serviceById);
+  const [busy, setBusy] = useState(false);
+  const [startCode, setStartCode] = useState('');
+  const [done, setDone] = useState<string[]>([]);
+  const tasks = job.items.flatMap((i) => serviceById(i.serviceId)?.included ?? []);
+
+  const run = async (action: () => Promise<void>, failed: string) => {
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      notify(failed, (e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  const begin = async () => {
+    await run(() => start(job.code, startCode), "Couldn't start the job");
+    setStartCode('');
+  };
+
+  const finish = (collected: boolean) =>
+    confirmAction(
+      collected ? `Did the customer pay you ${inr(job.total)}?` : 'Close without payment?',
+      collected ? 'Only confirm once you have the money.' : `${inr(job.total)} will stay due and our team will follow up.`,
+      collected ? 'Yes, close the job' : 'Close the job',
+      () => run(() => complete(job.code, collected), "Couldn't close the job")
+    );
 
   return (
     <Screen
-      edges={['top']}
+      bg={C.ground}
       header={
-        <View style={{ backgroundColor: C.dark, paddingHorizontal: space.screen, paddingTop: 6, paddingBottom: 18 }}>
-          <Row style={{ gap: 10, marginBottom: 15 }}>
+        <View style={{ backgroundColor: C.dark, paddingHorizontal: space.screen, paddingTop: 10, paddingBottom: 18 }}>
+          <Row style={{ gap: 10 }}>
             <Pressable accessibilityLabel="Go back" onPress={() => router.replace('/partner')} hitSlop={10} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginLeft: -8 }}>
               <Icon name="back" size={19} color={C.surface} />
             </Pressable>
-            <Text variant="h3" color={C.surface} style={{ flex: 1 }}>In progress · 2h 14m</Text>
+            <Text variant="h3" color={C.surface} style={{ flex: 1 }}>{TITLE[job.status]}</Text>
             <View style={{ backgroundColor: C.accent, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 5 }}>
-              <Text variant="caption" color={C.surface} style={{ fontFamily: 'Inter_700Bold' }}>₹620</Text>
+              <Text variant="caption" color={C.surface} style={{ fontFamily: 'Inter_700Bold' }}>{inr(job.payout)}</Text>
             </View>
           </Row>
-          <Row style={{ gap: 12 }}>
-            <Avatar initials="AR" size={42} bg={C.dark2} fg={C.surface} />
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong" color={C.surface}>Aarav Raina</Text>
-              <Text variant="caption" color={C.onDarkFaint} style={{ marginTop: 2 }}>B-404, Skyline Residency, Block B, Sector 62</Text>
-            </View>
-            <Pressable accessibilityLabel="Call customer" onPress={() => router.push('/support')} style={{ width: 38, height: 38, borderRadius: radius.pill, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="phone" size={17} color={C.surface} />
-            </Pressable>
-          </Row>
+          {isActiveJob(job) && (
+            <Row style={{ gap: 12, marginTop: 15 }}>
+              <Avatar initials={initialsOf(job.customerName ?? '')} size={42} bg={C.dark2} fg={C.surface} />
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong" color={C.surface}>{job.customerName}</Text>
+                <Text variant="caption" color={C.onDarkFaint} style={{ marginTop: 2 }}>{job.address}</Text>
+              </View>
+              <Pressable accessibilityLabel="Call customer" onPress={() => Linking.openURL(`tel:${job.customerPhone}`)} style={{ width: 38, height: 38, borderRadius: radius.pill, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="phone" size={17} color={C.surface} />
+              </Pressable>
+            </Row>
+          )}
         </View>
       }
       footer={
-        <Row style={{ gap: 10 }}>
-          <Pressable accessibilityLabel="Raise an issue" onPress={() => router.push('/support')} style={{ width: 52, height: 52, borderRadius: radius.pill, borderWidth: 1.5, borderColor: C.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="info" size={19} />
-          </Pressable>
-          <Button title="Collect ₹3,805 & close" style={{ flex: 1, minHeight: 52 }} onPress={() => router.replace('/partner/earnings')} />
-        </Row>
+        job.status === 'assigned' ? (
+          <Button title="Set off for this job" full disabled={busy} onPress={() => run(() => setOff(job.code), "Couldn't set off")} />
+        ) : job.status === 'on_the_way' ? (
+          <Button title="Start work" full disabled={busy || startCode.length !== 4} onPress={begin} />
+        ) : job.status === 'in_progress' ? (
+          <Button title={`Collect ${inr(job.total)} and close`} full disabled={busy} onPress={() => finish(true)} />
+        ) : (
+          <Button title="Back to jobs" full onPress={() => router.replace('/partner')} />
+        )
       }
+      contentStyle={{ padding: space.lg, gap: 12 }}
     >
-      <Card raised style={{ margin: space.lg, marginBottom: 12 }}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 13 }}>
-          <Text variant="h3">Work checklist</Text>
-          <Text variant="smallStrong" color={C.brandDark}>{count} of {TASKS.length}</Text>
-        </Row>
-        <View style={{ height: 7, borderRadius: radius.pill, backgroundColor: '#EDEFEA', overflow: 'hidden', marginBottom: 14 }}>
-          <View style={{ height: '100%', width: `${pct}%`, backgroundColor: C.brand, borderRadius: radius.pill }} />
-        </View>
-        {TASKS.map((t, i) => (
-          <Pressable key={t} onPress={() => setDone((d) => d.map((v, idx) => (idx === i ? !v : v)))} style={{ flexDirection: 'row', gap: 11, alignItems: 'center', paddingVertical: 9 }}>
-            <View style={{ width: 21, height: 21, borderRadius: radius.sm, borderWidth: 2, borderColor: done[i] ? C.brand : '#C3CAC3', backgroundColor: done[i] ? C.brand : C.surface, alignItems: 'center', justifyContent: 'center' }}>
-              {done[i] && <Icon name="check" size={12} color={C.surface} strokeWidth={3} />}
-            </View>
-            <Text variant="small" style={{ flex: 1, color: done[i] ? C.muted : C.ink, textDecorationLine: done[i] ? 'line-through' : 'none' }}>{t}</Text>
-          </Pressable>
-        ))}
+      <Card raised>
+        <Text variant="h3">{jobTitle(job.items)}</Text>
+        <Text variant="small" color={C.muted} style={{ marginTop: 4 }}>{formatSlot(job)} · {job.code}</Text>
+        {isActiveJob(job) && (
+          <Button
+            title="Open in Maps"
+            kind="secondary"
+            full
+            left={<Icon name="navigate" size={16} color={C.ink} />}
+            style={{ marginTop: 14, minHeight: 44 }}
+            onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address ?? '')}`)}
+          />
+        )}
       </Card>
 
-      <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
-        <Text variant="h3" style={{ marginBottom: 12 }}>Upload proof photos</Text>
-        <Row style={{ gap: 9 }}>
-          {[1, 2, 3, 4].map((n) => (
-            <View key={n} style={{ flex: 1, aspectRatio: 1, borderRadius: radius.md, backgroundColor: C.sunken, borderWidth: 1, borderColor: '#CFD4CC', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="plus" size={20} color={C.hint} />
-            </View>
-          ))}
-        </Row>
-        <Text variant="small" color={C.muted} style={{ marginTop: 11 }}>4 of 8 uploaded · minimum 6 photos needed before you can close the job.</Text>
-      </Card>
+      {job.status === 'on_the_way' && (
+        <Card raised>
+          <Field label="Start code from the customer" value={startCode} onChange={(t) => setStartCode(t.replace(/\D/g, '').slice(0, 4))} placeholder="4 digits" keyboardType="number-pad" last />
+          <Text variant="small" color={C.muted} style={{ marginTop: 11 }}>Ask for it when you arrive. It's on their tracking screen.</Text>
+        </Card>
+      )}
 
-      <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
-        <Text variant="h3" style={{ marginBottom: 12 }}>Extra work & spares</Text>
-        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: radius.md, padding: 13, marginBottom: 11 }}>
-          <Row style={{ gap: 10, alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="smallStrong">Chimney filter mesh</Text>
-              <Text variant="caption" color={C.accentInk} style={{ marginTop: 2 }}>Sent to customer · awaiting approval</Text>
-            </View>
-            <Text variant="price" style={{ fontSize: 14 }}>₹349</Text>
+      {job.status === 'in_progress' && tasks.length > 0 && (
+        <Card raised>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
+            <Text variant="h3">Work checklist</Text>
+            <Text variant="smallStrong" color={C.brandDark}>{done.length} of {tasks.length}</Text>
           </Row>
-        </View>
-        <Button title="+ Add a spare or extra service" kind="secondary" full style={{ minHeight: 44, borderStyle: 'dashed', borderColor: '#C9CFC9' }} />
-        <Text variant="small" color={C.muted} style={{ marginTop: 11 }}>
-          Never take cash for extras outside the app — it is added to the customer's bill and paid out with your weekly settlement.
-        </Text>
-      </Card>
+          {tasks.map((t) => {
+            const on = done.includes(t);
+            return (
+              <Pressable key={t} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setDone((d) => (on ? d.filter((x) => x !== t) : [...d, t]))} style={{ flexDirection: 'row', gap: 11, alignItems: 'center', paddingVertical: 9 }}>
+                <View style={{ width: 21, height: 21, borderRadius: radius.sm, borderWidth: 2, borderColor: on ? C.brand : '#C3CAC3', backgroundColor: on ? C.brand : C.surface, alignItems: 'center', justifyContent: 'center' }}>
+                  {on && <Icon name="check" size={12} color={C.surface} strokeWidth={3} />}
+                </View>
+                <Text variant="small" style={{ flex: 1, color: on ? C.muted : C.ink, textDecorationLine: on ? 'line-through' : 'none' }}>{t}</Text>
+              </Pressable>
+            );
+          })}
+        </Card>
+      )}
 
-      <Card raised style={{ marginHorizontal: space.lg }}>
-        <Text variant="h3" style={{ marginBottom: 12 }}>Payment</Text>
-        <Row style={{ justifyContent: 'space-between', marginBottom: 9 }}><Text variant="small" color={C.ink2}>Customer pays</Text><Text variant="small" color={C.ink2}>₹3,805</Text></Row>
-        <Row style={{ justifyContent: 'space-between', marginBottom: 9 }}><Text variant="small" color={C.ink2}>Mode</Text><Text variant="small" color={C.ink2}>Pay after service</Text></Row>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', borderTopWidth: 1, borderColor: C.border, borderStyle: 'dashed', paddingTop: 11 }}>
-          <Text variant="bodyStrong">Your payout</Text>
-          <Text variant="price">₹620</Text>
-        </Row>
-      </Card>
+      {job.status !== 'cancelled' && (
+        <Card raised>
+          <Text variant="h3" style={{ marginBottom: 12 }}>Payment</Text>
+          <Row style={{ justifyContent: 'space-between', marginBottom: 9 }}>
+            <Text variant="small" color={C.ink2}>Customer pays</Text>
+            <Text variant="small" color={C.ink2}>{inr(job.total)}{job.status === 'completed' ? (job.paymentStatus === 'collected' ? ' · collected' : ' · still due') : ''}</Text>
+          </Row>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', borderTopWidth: 1, borderColor: C.border, borderStyle: 'dashed', paddingTop: 11 }}>
+            <Text variant="bodyStrong">You earn</Text>
+            <Text variant="price">{inr(job.payout)}</Text>
+          </Row>
+        </Card>
+      )}
+
+      {job.status === 'assigned' && (
+        <LinkButton
+          title="Give up this job"
+          onPress={() =>
+            confirmAction('Give up this job?', 'It goes back to other professionals.', 'Give it up', () =>
+              run(() => release(job.code), "Couldn't give up the job")
+            )
+          }
+        />
+      )}
+      {job.status === 'in_progress' && <LinkButton title="Customer didn't pay" onPress={() => finish(false)} />}
     </Screen>
+  );
+}
+
+function LinkButton({ title, onPress }: { title: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ alignSelf: 'center', padding: 10 }}>
+      <Text variant="smallStrong" color={C.danger}>{title}</Text>
+    </Pressable>
   );
 }

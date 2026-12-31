@@ -36,7 +36,7 @@ export default function Account() {
   const g1: Item[] = [
     { key: 'm_bookings', icon: 'calendar', meta: upcoming ? String(upcoming) : undefined, href: '/(tabs)/bookings' },
     { key: 'm_saved', icon: 'bookmark', href: '/saved' },
-    { key: 'm_addresses', icon: 'pin', meta: '3', href: '/location' },
+    { key: 'm_addresses', icon: 'pin', href: '/location' },
     { key: 'm_reviews', icon: 'star', href: '/rate' },
     { key: 'm_warranty', icon: 'shield', href: '/support' },
   ];
@@ -45,6 +45,7 @@ export default function Account() {
     { key: 'm_wallet', icon: 'wallet', meta: '₹420', href: '/wallet' },
     { key: 'm_refer', icon: 'gift', meta: 'Get ₹150', href: '/refer' },
     { key: 'm_plus', icon: 'star', meta: 'Member', href: '/(tabs)/plus' },
+    { key: 'm_partner', icon: 'wrench', href: '/partner' },
     { key: 'm_language', icon: 'globe', meta: langName, href: '/language' },
   ];
   const g3: Item[] = [
@@ -64,8 +65,8 @@ export default function Account() {
             <Avatar initials={initials()} size={58} />
           )}
           <View style={{ flex: 1 }}>
-            <Text variant="h1">{name}</Text>
-            <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{phone} · {email}</Text>
+            <Text variant="h1">{name || 'Add your name'}</Text>
+            <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{[phone, email].filter(Boolean).join(' · ')}</Text>
           </View>
           <Button title={t('acc_edit')} kind="secondary" left={<Icon name="edit" size={15} color={C.ink} />} style={{ minHeight: 40, paddingHorizontal: 14 }} onPress={() => router.push('/profile-edit')} />
         </Row>
