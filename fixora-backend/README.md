@@ -86,7 +86,9 @@ the Render dashboard. Never commit them.
 **SMS codes: Twilio.** The [trial](https://www.twilio.com/docs/usage/trials) is free and needs no card, but it
 lasts 30 days and only texts up to 5 numbers you have verified with Twilio. After that, each SMS costs money.
 Create a **Verify** service, then set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SID`.
-`SMS_DAILY_LIMIT` (100) caps what the whole app can send in a day.
+`SMS_DAILY_LIMIT` (100) caps what the whole app can send in a day, WhatsApp included.
+
+**WhatsApp codes: Meta.** Cheaper than SMS, and free for a few test numbers. See [WhatsApp login codes](#whatsapp-login-codes).
 
 **Payments: Razorpay.** [Test mode](https://razorpay.com/docs/payments/dashboard/test-live-modes) is free, needs no
 KYC and moves no real money. Generate test keys and set `RAZORPAY_KEY_ID` (`rzp_test_...`) and
@@ -99,6 +101,33 @@ and set its secret as `RAZORPAY_WEBHOOK_SECRET`, so a payment counts even if the
 
 **Before taking real money:** Razorpay's live mode needs KYC and charges per payment. Also get legal advice on the
 wallet top-up, because holding customers' money may need RBI approval.
+
+## WhatsApp login codes
+With these keys, codes go to WhatsApp first. If WhatsApp refuses and Twilio is set up, the code goes by SMS, and people
+can also tap **Get it by SMS instead**. Without Twilio, someone who doesn't use WhatsApp can't log in to a live server.
+
+1. **Create the app.** Sign in at [developers.facebook.com/apps](https://developers.facebook.com/apps) with a Facebook
+   account and click **Create App**. Choose **Connect with customers through WhatsApp**, and create a business portfolio if asked.
+2. **Open API Setup** and click **Generate access token**. Meta gives you a test phone number to send from.
+3. **Add your own number** as a **To** number and confirm it. A test number can only message the numbers you add here.
+4. **Copy two values into `.env`**, then restart the server:
+   ```
+   WHATSAPP_TOKEN=<the access token>
+   WHATSAPP_PHONE_ID=<the "Phone number ID", which is not the phone number>
+   ```
+5. **Create the login message** with the *WhatsApp Business Account ID* from the same page, then send yourself a test:
+   ```bash
+   python -m app.whatsapp create <WhatsApp Business Account ID>
+   python -m app.whatsapp test +919876543210
+   ```
+   Meta may need some time to approve the message first. If Meta refuses either step, the command shows its reason.
+
+The first token stops working quickly. For a live server, make a longer one: **Business Settings → System users → Add**, give it
+the app and the WhatsApp account, and generate a token with `whatsapp_business_messaging`, `whatsapp_business_management`
+and `business_management`. If it has an end date, replace it before then.
+
+To message everyone, add a real phone number in Meta, one that isn't already used in the WhatsApp app, and a payment
+method. Meta then [charges for each delivered code](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 
 ## Admin page
 Set `ADMIN_PHONES` to your number, like `+919876543210`, restart, and open `/admin` on the server. Log in with that
@@ -128,7 +157,7 @@ app/
     deps.py            get_db, get_current_user
     routes/            health, auth, catalog, bookings, addresses, partner, payments, account, admin
   services/            pricing and bookable slots (both mirrored in the app), job status changes,
-                       payments, wallet, SMS codes, distances, notifications
+                       payments, wallet, login codes (SMS, WhatsApp), distances, notifications
   admin.py             approve or reject workers from the command line
   db/                  run migrations, seed the catalog (matches the app's mock data)
 migrations/            database changes, in order
@@ -156,7 +185,7 @@ To run the tests on PostgreSQL too, set `TEST_DATABASE_URL` to an **empty, throw
 
 After that, every push to `main` that changes this folder goes live.
 
-**Nobody can log in on the live server until you connect SMS or set up demo numbers** (see
+**Nobody can log in on the live server until you connect WhatsApp or SMS, or set up demo numbers** (see
 [Free accounts](#free-accounts)). It never shows codes the way development does. Don't set `ENV=dev` there to get around that: anyone could then log in as any number.
 
 | | Free (in `render.yaml` now) | Smallest paid |
@@ -167,8 +196,8 @@ After that, every push to `main` that changes this folder goes live.
 Change `plan:` in `render.yaml` to switch. Prices are from Render's site in December 2026.
 
 ### Approving workers on the live server
-Use the [admin page](#admin-page). It needs SMS login to be connected, because an admin number can't be a demo number.
-Without SMS, run the `app.admin` commands from your computer:
+Use the [admin page](#admin-page). It needs WhatsApp or SMS login to be connected, because an admin number can't be a demo number.
+Without them, run the `app.admin` commands from your computer:
 
 1. In the dashboard, open the database's network settings and allow your current IP address only.
 2. Copy its **External Database URL** and use it for one terminal session. Don't save it in a file.

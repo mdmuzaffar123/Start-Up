@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
+from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.user import User
 from app.schemas.auth import ProfileIn, RequestOtpIn, RequestOtpOut, TokenOut, UserOut, VerifyOtpIn
@@ -15,7 +16,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/request-otp", response_model=RequestOtpOut)
 def request_otp(body: RequestOtpIn, db: Session = Depends(get_db)):
-    return RequestOtpOut(message="OTP sent", dev_code=otp.send_code(db, body.phone))
+    channel, dev_code = otp.send_code(db, body.phone, body.use_sms)
+    return RequestOtpOut(
+        message="OTP sent", dev_code=dev_code, channel=channel,
+        can_use_sms=channel == "whatsapp" and bool(settings.TWILIO_VERIFY_SID),
+    )
 
 
 @router.post("/verify-otp", response_model=TokenOut)

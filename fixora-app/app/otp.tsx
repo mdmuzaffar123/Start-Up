@@ -22,7 +22,8 @@ function goOn(next?: string) {
 
 export default function Otp() {
   const { next } = useLocalSearchParams<{ next?: string }>();
-  const { phone, devCode, offline } = useAuth();
+  const { phone, sent, offline } = useAuth();
+  const devCode = sent?.devCode;
   const [otp, setOtp] = useState(devCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,14 +35,14 @@ export default function Otp() {
     return () => clearTimeout(id);
   }, [wait]);
 
-  const resend = async () => {
+  const resend = async (useSms = false) => {
     setError(null);
     setWait(RESEND_SECONDS);
     setOtp(''); // the old code stops working
     try {
-      const { devCode: fresh } = await requestOtp(phone);
-      useAuth.getState().setPending(phone, fresh, false);
-      setOtp(fresh ?? '');
+      const fresh = await requestOtp(phone, useSms);
+      useAuth.getState().setPending(phone, fresh);
+      setOtp(fresh.devCode ?? '');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't reach Fixora. Check your connection and try again.");
     }
@@ -91,7 +92,8 @@ export default function Otp() {
         <View style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>
           <Text variant="h1" style={{ marginBottom: 8 }}>Verify your number</Text>
           <Text variant="body" color={C.muted}>
-            A 6-digit code was sent to <Text variant="bodyStrong">{display}</Text> ·{' '}
+            {sent?.channel === 'whatsapp' ? 'We sent a 6-digit code on WhatsApp to ' : sent?.channel === 'sms' ? 'We sent a 6-digit code by SMS to ' : 'Enter the 6-digit code for '}
+            <Text variant="bodyStrong">{display}</Text> ·{' '}
             <Text variant="bodyStrong" color={C.brandDark} onPress={() => router.back()}>Change</Text>
           </Text>
         </View>
@@ -120,8 +122,13 @@ export default function Otp() {
         </Row>
 
         {!offline && (
-          <Pressable accessibilityRole="button" disabled={wait > 0} onPress={resend} style={{ alignSelf: 'flex-start', paddingHorizontal: space.screen, paddingTop: 14 }}>
+          <Pressable accessibilityRole="button" disabled={wait > 0} onPress={() => resend()} style={{ alignSelf: 'flex-start', paddingHorizontal: space.screen, paddingTop: 14 }}>
             <Text variant={wait > 0 ? 'small' : 'smallStrong'} color={wait > 0 ? C.muted : C.brandDark}>{wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}</Text>
+          </Pressable>
+        )}
+        {!!sent?.canUseSms && wait <= 0 && (
+          <Pressable accessibilityRole="button" onPress={() => resend(true)} style={{ alignSelf: 'flex-start', paddingHorizontal: space.screen, paddingTop: 14 }}>
+            <Text variant="smallStrong" color={C.brandDark}>Get it by SMS instead</Text>
           </Pressable>
         )}
 

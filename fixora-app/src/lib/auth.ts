@@ -9,18 +9,26 @@ export type AuthUser = {
   role: string;
 };
 
-/** Ask the backend to send an OTP. Returns the code itself in dev. Throws ApiError if the server says no. */
-export async function requestOtp(phone: string): Promise<{ devCode: string | null }> {
+export type SentOtp = {
+  /** The code itself, only from a development server that couldn't send it. */
+  devCode: string | null;
+  channel: 'whatsapp' | 'sms' | 'screen';
+  /** Whether asking again with `useSms` would help. */
+  canUseSms: boolean;
+};
+
+/** Ask the backend to send an OTP. Throws ApiError if the server says no. */
+export async function requestOtp(phone: string, useSms = false): Promise<SentOtp> {
   const res = await fetch(`${API_URL}/auth/request-otp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone }),
+    body: JSON.stringify({ phone, use_sms: useSms }),
   });
   const j = await res.json().catch(() => null);
   if (!res.ok || !j) {
     throw new ApiError(typeof j?.detail === 'string' ? j.detail : "Couldn't send the code. Please try again.", res.status);
   }
-  return { devCode: j.dev_code ?? null };
+  return { devCode: j.dev_code ?? null, channel: j.channel, canUseSms: !!j.can_use_sms };
 }
 
 /** Verify the code. Returns a JWT + the user on success; throws with .status on failure. */

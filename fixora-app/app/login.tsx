@@ -20,8 +20,7 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      const { devCode } = await requestOtp(e164);
-      useAuth.getState().setPending(e164, devCode, false);
+      useAuth.getState().setPending(e164, await requestOtp(e164));
     } catch (e) {
       const refused = e instanceof ApiError;
       if (refused || !__DEV__) {
@@ -29,7 +28,7 @@ export default function Login() {
         return;
       }
       // Development only: no server running, so carry on with a demo login (any code works).
-      useAuth.getState().setPending(e164, null, true);
+      useAuth.getState().setPending(e164, null);
     } finally {
       setBusy(false);
     }
@@ -46,7 +45,7 @@ export default function Login() {
       <View style={{ flex: 1, paddingTop: 10 }}>
         <Text variant="h1" style={{ marginBottom: 8 }}>Enter your number</Text>
         <Text variant="body" color={C.muted} style={{ marginBottom: 24 }}>
-          We'll text a 6-digit code to verify it. Standard SMS rates may apply.
+          We'll send a 6-digit code to this number on WhatsApp or by SMS.
         </Text>
 
         <Text variant="smallStrong" color={C.muted} style={{ marginBottom: 8 }}>Mobile number</Text>

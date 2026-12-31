@@ -1,5 +1,5 @@
 """Request/response shapes for auth (validated & documented automatically)."""
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -10,11 +10,14 @@ Phone = Annotated[str, Field(pattern=r"^\+91[6-9][0-9]{9}$", examples=["+9198765
 
 class RequestOtpIn(BaseModel):
     phone: Phone
+    use_sms: bool = False  # "I didn't get it on WhatsApp"
 
 
 class RequestOtpOut(BaseModel):
     message: str
     dev_code: str | None = None  # returned only in dev, so you can test without SMS
+    channel: Literal["whatsapp", "sms", "screen"]
+    can_use_sms: bool  # whether asking again with use_sms would help
 
 
 class VerifyOtpIn(BaseModel):
