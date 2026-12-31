@@ -1,38 +1,58 @@
 import React, { useState } from 'react';
 import { View, Pressable, TextInput, ActivityIndicator, Alert } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button, Avatar } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { downloadInvoice } from '@/lib/invoice';
-import { useBooking } from '@/store/booking';
+import { bookingTitle, groupBookings, paymentLine, useBooking } from '@/store/booking';
+import type { Booking } from '@/lib/bookings';
+import { formatMoment } from '@/lib/slots';
+import { inr } from '@/lib/money';
+import { notify } from '@/lib/dialog';
+import { useAccount } from '@/store/account';
+import { pay } from '@/store/payment';
 
 const WORDS = ['', 'Poor', 'Below par', 'Okay', 'Good', 'Excellent'];
 const TAGS = ['On time', 'Thorough', 'Polite', 'Clean worker', 'Explained the work', 'Carried own tools'];
-const TIPS = ['No tip', '₹30', '₹50', '₹100'];
+const TIPS = [0, 30, 50, 100];
 
-const INVOICE = {
-  bookingId: 'FIX-2A7K41',
-  date: '31 Dec 2026, 4:12 PM',
-  customerName: 'Aarav Raina',
-  address: 'B-404, Skyline Residency, Sector 62, Noida 201309',
-  lines: [
-    { name: 'Deep cleaning — 2 BHK (Standard)', qty: 1, amount: 2499 },
-    { name: 'Bathroom deep clean', qty: 2, amount: 998 },
-  ],
-  itemTotal: 3497,
-  visitFee: 0,
-  discount: 400,
-  tax: 708,
-  total: 3805,
-  paymentMode: 'UPI — aarav@okaxis',
-};
+function invoiceFor(b: Booking) {
+  return {
+    bookingId: b.code,
+    date: formatMoment(b.history.completed!),
+    customerName: b.contactName,
+    address: b.address,
+    lines: b.items.map((i) => ({ name: i.package ? `${i.name} (${i.package})` : i.name, qty: i.qty, amount: i.price * i.qty })),
+    itemTotal: b.itemTotal,
+    visitFee: b.visitFee,
+    discount: b.discount + b.methodDiscount,
+    tax: b.tax,
+    total: b.total,
+    paymentMode: paymentLine(b),
+  };
+}
 
 export default function Rate() {
-  const [rating, setRating] = useState(5);
-  const [tags, setTags] = useState<number[]>([0, 2]);
-  const [tip, setTip] = useState(1);
+  const { code } = useLocalSearchParams<{ code?: string }>();
+  const completed = groupBookings(useBooking((s) => s.bookings) ?? []).completed;
+  const booking = code ? completed.find((b) => b.code === code) : completed.find((b) => !b.rating) ?? completed[0];
+  if (!booking) return <Redirect href="/(tabs)/bookings" />;
+  return <RateBooking booking={booking} />;
+}
+
+function RateBooking({ booking }: { booking: Booking }) {
+  const pro = booking.proName?.split(' ')[0] ?? 'your professional';
+  const [rating, setRating] = useState(booking.rating ?? 0);
+  const [review, setReview] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [tags, setTags] = useState<number[]>([]);
+  const [tip, setTip] = useState(0);
+  const account = useAccount((s) => s.account);
+  // Tips come from the wallet if it has enough, otherwise from an online payment.
+  const tipFrom = (account?.wallet ?? 0) >= tip ? 'wallet' : 'online';
+  const canTip = !booking.tip && !!booking.proName && (!!account?.onlinePayments || (account?.wallet ?? 0) >= TIPS[1]);
   const [busy, setBusy] = useState(false);
 
   const toggleTag = (i: number) => setTags((t) => (t.includes(i) ? t.filter((x) => x !== i) : [...t, i]));
@@ -41,7 +61,7 @@ export default function Rate() {
     if (busy) return;
     setBusy(true);
     try {
-      await downloadInvoice(INVOICE);
+      await downloadInvoice(invoiceFor(booking));
     } catch (e) {
       Alert.alert(
         "Couldn't create the invoice",
@@ -53,6 +73,28 @@ export default function Rate() {
     }
   };
 
+  const submit = async () => {
+    setSaving(true);
+    try {
+      // Already rated if they came back from an unfinished tip payment.
+      if (!booking.rating) await useBooking.getState().rate(booking.code, { rating, tags: tags.map((i) => TAGS[i]), review: review.trim() });
+    } catch (e) {
+      notify("Couldn't save your rating", (e as Error).message);
+      setSaving(false);
+      return;
+    }
+    if (!tip) {
+      router.replace('/(tabs)');
+      return;
+    }
+    try {
+      await pay({ purpose: 'tip', bookingCode: booking.code, amount: tip, method: tipFrom }, '/(tabs)');
+    } catch (e) {
+      notify("Your rating is saved, but the tip didn't go through", (e as Error).message);
+    }
+    setSaving(false);
+  };
+
   return (
     <Screen
       edges={['top']}
@@ -60,9 +102,9 @@ export default function Rate() {
       footer={
         <Row style={{ gap: 14 }}>
           <View style={{ flex: 1 }}>
-            <Text variant="small" color={C.muted}>{tip === 0 ? 'No tip added' : `Tip ${TIPS[tip]} will be charged to UPI`}</Text>
+            <Text variant="small" color={C.muted}>{rating === 0 ? 'Tap a star to rate' : tip === 0 ? 'No tip added' : `Tip ${inr(tip)} · ${tipFrom === 'wallet' ? 'from your wallet' : 'paid online'}`}</Text>
           </View>
-          <Button title="Submit" onPress={() => { useBooking.getState().finish(); router.replace('/(tabs)'); }} />
+          <Button title={saving ? 'Saving…' : 'Submit'} disabled={saving || rating === 0} onPress={submit} />
         </Row>
       }
     >
@@ -71,15 +113,15 @@ export default function Rate() {
           <Icon name="check" size={19} color={C.surface} strokeWidth={2.4} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" color={C.successInk}>₹3,805 paid · UPI</Text>
-          <Text variant="caption" color="#2F6B45" style={{ marginTop: 2 }}>FIX-2A7K41 · 31 Dec, 4:12 PM</Text>
+          <Text variant="bodyStrong" color={C.successInk}>{inr(booking.total)} · {paymentLine(booking)}{booking.tip ? ` · tip ${inr(booking.tip)}` : ''}</Text>
+          <Text variant="caption" color="#2F6B45" style={{ marginTop: 2 }}>{booking.code} · {formatMoment(booking.history.completed!)}</Text>
         </View>
       </View>
 
       <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12, alignItems: 'center' }}>
-        <Avatar initials="RK" size={56} bg={C.brandSoft} fg={C.brandDark} />
-        <Text variant="h3" style={{ marginTop: 12, marginBottom: 4 }}>How was Rohit?</Text>
-        <Text variant="small" color={C.muted} style={{ marginBottom: 10 }}>Deep cleaning — 2 BHK · 5 hrs 6 min</Text>
+        <Avatar initials={(booking.proName ?? '?')[0]} size={56} bg={C.brandSoft} fg={C.brandDark} />
+        <Text variant="h3" style={{ marginTop: 12, marginBottom: 4 }}>How was {pro}?</Text>
+        <Text variant="small" color={C.muted} style={{ marginBottom: 10 }}>{bookingTitle(booking)}</Text>
         <Row style={{ gap: 2 }}>
           {[1, 2, 3, 4, 5].map((n) => (
             <Pressable key={n} accessibilityLabel={`Rate ${n} of 5`} onPress={() => setRating(n)} hitSlop={4} style={{ padding: 4 }}>
@@ -91,7 +133,7 @@ export default function Rate() {
         <View style={{ marginTop: 12, backgroundColor: C.brandTint, borderRadius: radius.md, padding: 11, flexDirection: 'row', gap: 9, alignItems: 'center' }}>
           <Icon name="sparkle" size={16} color={C.brand} />
           <Text variant="caption" color={C.brandDark} style={{ flex: 1 }}>
-            Your rating goes to Rohit's performance score — higher-rated pros get more jobs, faster.
+            Your rating counts towards {pro}'s average score.
           </Text>
         </View>
       </Card>
@@ -109,6 +151,9 @@ export default function Rate() {
           })}
         </View>
         <TextInput
+          value={review}
+          onChangeText={setReview}
+          maxLength={1000}
           placeholder="Tell other neighbours what to expect (optional)"
           placeholderTextColor={C.faint}
           multiline
@@ -116,17 +161,17 @@ export default function Rate() {
         />
       </Card>
 
-      <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
-        <Text variant="h3" style={{ marginBottom: 4 }}>Add a tip for the team</Text>
-        <Text variant="small" color={C.muted} style={{ marginBottom: 13 }}>100% of the tip goes to Rohit and Imran.</Text>
+      {canTip && <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
+        <Text variant="h3" style={{ marginBottom: 4 }}>Add a tip</Text>
+        <Text variant="small" color={C.muted} style={{ marginBottom: 13 }}>100% of the tip goes to {pro}.</Text>
         <Row style={{ gap: 8 }}>
-          {TIPS.map((t, i) => (
-            <Pressable key={t} onPress={() => setTip(i)} style={{ flex: 1, borderWidth: 1.5, borderColor: tip === i ? C.brand : C.borderStrong, backgroundColor: tip === i ? C.brand : C.surface, borderRadius: radius.md, paddingVertical: 11, alignItems: 'center' }}>
-              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, color: tip === i ? C.surface : C.ink2 }}>{t}</Text>
+          {TIPS.map((t) => (
+            <Pressable key={t} accessibilityRole="button" onPress={() => setTip(t)} style={{ flex: 1, borderWidth: 1.5, borderColor: tip === t ? C.brand : C.borderStrong, backgroundColor: tip === t ? C.brand : C.surface, borderRadius: radius.md, paddingVertical: 11, alignItems: 'center' }}>
+              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, color: tip === t ? C.surface : C.ink2 }}>{t ? inr(t) : 'No tip'}</Text>
             </Pressable>
           ))}
         </Row>
-      </Card>
+      </Card>}
 
       <Card raised style={{ marginHorizontal: space.lg }}>
         <Row style={{ gap: 12, alignItems: 'center', marginBottom: 13 }}>

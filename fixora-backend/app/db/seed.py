@@ -1,8 +1,8 @@
 """Seed the catalog with the app's exact data so the API is a drop-in for the
 app's former local `src/data/catalog.ts`."""
-from sqlalchemy import select
+from sqlalchemy import Connection, select
+from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal
 from app.models.catalog import Category, Service
 
 CATEGORIES = [
@@ -55,9 +55,9 @@ SERVICES = [
 ]
 
 
-def seed() -> None:
-    db = SessionLocal()
-    try:
+def seed(conn: Connection) -> None:
+    """Fill the catalog if it's empty, as part of the caller's transaction."""
+    with Session(conn) as db:
         if not db.scalars(select(Category)).first():
             for slug, label, icon, tint, sort in CATEGORIES:
                 db.add(Category(slug=slug, label=label, icon=icon, tint=tint, sort=sort))
@@ -65,5 +65,3 @@ def seed() -> None:
             for s in SERVICES:
                 db.add(Service(**s))
         db.commit()
-    finally:
-        db.close()

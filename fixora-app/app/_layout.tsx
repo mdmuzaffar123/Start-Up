@@ -6,6 +6,11 @@ import { View } from 'react-native';
 import { SplashScreen } from '@/components/SplashScreen';
 import { useCatalog } from '@/store/catalog';
 import { useAuth } from '@/store/auth';
+import { useBooking } from '@/store/booking';
+import { useAddresses } from '@/store/addresses';
+import { usePartner } from '@/store/partner';
+import { useAccount } from '@/store/account';
+import { usePending } from '@/store/payment';
 import {
   useFonts,
   SpaceGrotesk_600SemiBold,
@@ -44,6 +49,22 @@ export default function RootLayout() {
 
   const ready = loaded && minPlayed && sessionReady;
 
+  // This data belongs to the logged-in user: load them on login, drop them on logout.
+  const token = useAuth((s) => s.token);
+  useEffect(() => {
+    if (!token) return;
+    useBooking.getState().refresh();
+    useAddresses.getState().refresh();
+    useAccount.getState().refresh();
+    return () => {
+      useBooking.getState().reset();
+      useAddresses.getState().reset();
+      usePartner.getState().reset();
+      useAccount.getState().reset();
+      usePending.setState({ pending: null });
+    };
+  }, [token]);
+
   // Whenever the session ends (log out, or the server rejects it), go to login.
   useEffect(() => {
     if (!ready) return;
@@ -71,7 +92,9 @@ export default function RootLayout() {
             <Stack.Screen name="location" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="profile-edit" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="pay" options={{ gestureEnabled: false }} />
             <Stack.Screen name="refer" />
+            <Stack.Screen name="reschedule" />
             <Stack.Screen name="saved" />
             <Stack.Screen name="language" />
             <Stack.Screen name="terms" />

@@ -11,7 +11,7 @@ export function inrShort(amount: number): string {
 }
 
 /** GST applied to the taxable value of a booking. */
-export const GST_RATE = 0.18;
+export const GST_PERCENT = 18;
 
 /** Convenience / visit fee, waived for Fixora Plus members. */
 export const VISIT_FEE = 49;

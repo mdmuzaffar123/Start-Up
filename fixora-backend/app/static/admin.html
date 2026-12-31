@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Fixora admin</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0; background: #f4f6f2; color: #121614 }
+  header { background: #121614; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px }
+  h1 { font-size: 18px; margin: 0 } h2 { font-size: 17px; margin: 28px 0 10px }
+  .card { background: #fff; border: 1px solid #e2e6df; border-radius: 12px; padding: 14px; margin-bottom: 10px }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px }
+  .stats b { display: block; font-size: 24px } .muted { color: #5d665e; font-size: 13px }
+  button { border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 600; background: #0b7a6b; color: #fff; cursor: pointer }
+  button.plain { background: #e6eae3; color: #121614 }
+  input, textarea { font: inherit; padding: 9px; border: 1px solid #b9c1b8; border-radius: 8px; width: 100%; box-sizing: border-box }
+  textarea { margin: 8px 0 } .login { max-width: 340px; margin: 60px auto; display: grid; gap: 10px } .err { color: #b3261e }
+</style>
+<header><h1>Fixora admin</h1><button class="plain" id="out" hidden>Log out</button></header>
+<main id="main"></main>
+<script>
+  // Everything is added with textContent, never as HTML: names and messages are typed by strangers.
+  const main = document.getElementById('main'), out = document.getElementById('out');
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e };
+  const money = n => '₹' + n.toLocaleString('en-IN');
+  let token = sessionStorage.getItem('fixora.admin');
+
+  async function call(method, path, body) {
+    const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body) });
+    const j = await r.json().catch(() => null);
+    if (r.status === 401 && token) { logout(); throw new Error('Please log in again') }
+    if (!r.ok) throw new Error(typeof j?.detail === 'string' ? j.detail : 'Something went wrong');
+    return j;
+  }
+  const act = (button, run) => { button.onclick = async () => { button.disabled = true; try { await run() } catch (e) { alert(e.message) } button.disabled = false }; return button };
+  function logout() { token = null; sessionStorage.removeItem('fixora.admin'); login() }
+  out.onclick = logout;
+
+  function login() {
+    out.hidden = true;
+    const phone = el('input', { placeholder: '10-digit mobile number', inputMode: 'numeric', maxLength: 10 });
+    const code = el('input', { placeholder: '6-digit code', inputMode: 'numeric', maxLength: 6, hidden: true });
+    phone.setAttribute('aria-label', 'Mobile number'); code.setAttribute('aria-label', 'Code');
+    const error = el('div', { className: 'err' }), go = el('button', { textContent: 'Send code' });
+    go.onclick = async () => {
+      error.textContent = ''; go.disabled = true;
+      try {
+        const full = '+91' + phone.value.trim();
+        if (code.hidden) {
+          const r = await call('POST', '/auth/request-otp', { phone: full });
+          code.hidden = false; phone.disabled = true; go.textContent = 'Log in'; code.value = r.dev_code ?? ''; code.focus();
+        } else {
+          token = (await call('POST', '/auth/verify-otp', { phone: full, code: code.value.trim() })).access_token;
+          try { await load(); sessionStorage.setItem('fixora.admin', token) } catch (e) { token = null; throw e }
+        }
+      } catch (e) { error.textContent = e.message }
+      go.disabled = false;
+    };
+    main.replaceChildren(el('div', { className: 'card login' }, el('b', { textContent: 'Log in' }), phone, code, go, error));
+  }
+
+  const section = (title, items, draw, none) => [el('h2', { textContent: `${title} (${items.length})` }), ...(items.length ? items.map(draw) : [el('div', { className: 'muted', textContent: none })])];
+  const card = (title, lines, ...actions) => el('div', { className: 'card' }, el('div', { className: 'row' }, el('div', {}, el('b', { textContent: title }), ...lines.filter(Boolean).map(l => el('div', { className: 'muted', textContent: l }))), el('div', { className: 'row' }, ...actions)));
+
+  async function load() {
+    const d = await call('GET', '/admin/api');
+    out.hidden = false;
+    const decide = (p, d, label, cls = '') => act(el('button', { textContent: label, className: cls }), async () => { await call('POST', `/admin/api/partners/${p.userId}/${d}`); await load() });
+    const worker = p => card(`${p.name} · ${p.status}`, [`${p.phone} · ${p.trades.join(', ')} · ${p.experienceYears} years`, `Pincode ${p.pincode} · Aadhaar ending ${p.aadhaarLast4}`],
+      p.status !== 'approved' ? decide(p, 'approve', 'Approve') : null, p.status !== 'rejected' ? decide(p, 'reject', p.status === 'approved' ? 'Block' : 'Reject', 'plain') : null);
+    const ticket = t => {
+      const text = el('textarea', { placeholder: 'Write a reply', rows: 2 }); text.setAttribute('aria-label', 'Reply');
+      const c = card(`${t.topic} · ${t.status}`, [`${t.name || 'No name'} · ${t.phone}${t.bookingCode ? ' · ' + t.bookingCode : ''}`, t.message, t.reply && 'Reply: ' + t.reply]);
+      if (t.status === 'open') c.append(text, act(el('button', { textContent: 'Send reply' }), async () => { await call('POST', `/admin/api/tickets/${t.id}/reply`, { reply: text.value.trim() }); await load() }));
+      return c;
+    };
+    const waiting = d.partners.filter(p => p.status === 'pending');
+    main.replaceChildren(
+      el('div', { className: 'stats' }, ...[['Accounts', d.customers], ['Bookings', d.bookingsTotal], ['Completed', d.completed], ['Paid for jobs', money(d.revenue)]].map(([k, v]) => el('div', { className: 'card' }, el('b', { textContent: v }), el('span', { className: 'muted', textContent: k })))),
+      ...section('Workers waiting for approval', waiting, worker, 'Nobody is waiting. Check a worker\'s ID before approving them.'),
+      ...(d.refunds.length ? section('Refunds that failed', d.refunds, r => card(money(r.amount), [r.providerPayment], act(el('button', { textContent: 'Try again' }), async () => { const x = await call('POST', `/admin/api/refunds/${r.ref}/retry`); if (x.status !== 'refunded') throw new Error('It failed again. Check this payment in Razorpay.'); await load() })), '') : []),
+      ...section('Support requests', d.tickets, ticket, 'No requests yet.'),
+      ...section('Bookings', d.bookings, b => card(`${b.code} · ${b.status.replaceAll('_', ' ')}`, [`${b.date} ${b.time} · ${b.contactName} ${b.phone} · ${b.area}`, `${money(b.total)} ${b.paymentStatus} · ${b.partnerName ?? 'no worker yet'}${b.rating ? ' · rated ' + b.rating : ''}`]), 'No bookings yet.'),
+      ...section('All other workers', d.partners.filter(p => p.status !== 'pending'), worker, 'None yet.'));
+  }
+  token ? load().catch(login) : login();
+</script>
+</html>

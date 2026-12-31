@@ -1,12 +1,16 @@
 """App configuration, loaded from environment / a .env file."""
+import re
+from typing import Literal
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     APP_NAME: str = "Fixora API"
-    ENV: str = "dev"  # "dev" or "prod"
+    ENV: Literal["dev", "prod"] = "dev"
 
     # SQLite by default (no setup). Swap for Postgres in production via .env.
     DATABASE_URL: str = "sqlite:///./fixora.db"
@@ -15,7 +19,68 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
     OTP_EXPIRE_MINUTES: int = 5
 
+    # SMS login codes (Twilio Verify). Leave all three empty to go without.
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_VERIFY_SID: str = ""
+    SMS_DAILY_LIMIT: int = 100  # for the whole app, so a flood can't run up a bill
+
+    # Accounts for showing the app to others: these numbers get no SMS and log in with DEMO_CODE.
+    DEMO_PHONES: str = ""  # comma-separated, like +916000000001
+    DEMO_CODE: str = ""
+
+    # Online payments (Razorpay). Test keys (rzp_test_...) are free and move no real money.
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+
+    ADMIN_PHONES: str = ""  # comma-separated numbers that may use /admin
+
+    PUBLIC_URL: str = ""  # this server's address, if it can't work it out itself
+    RENDER_EXTERNAL_URL: str = ""  # set by Render
+
     CORS_ORIGINS: str = "*"  # comma-separated list, or "*" for all
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _name_driver(cls, url: str) -> str:
+        """Hosts hand out postgres:// or postgresql:// addresses; SQLAlchemy needs the driver named."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+pg8000://" + url.removeprefix(prefix)
+        return url
+
+    @model_validator(mode="after")
+    def _refuse_unsafe_prod(self):
+        """The defaults are public. A live server using them could be logged into as anyone."""
+        if self.ENV == "prod":
+            if len(self.JWT_SECRET) < 32 or self.JWT_SECRET.startswith("change-me"):
+                raise ValueError("ENV=prod needs JWT_SECRET set to a random value of 32 characters or more")
+            if not self.DATABASE_URL.startswith("postgresql"):
+                raise ValueError("ENV=prod needs DATABASE_URL set to a PostgreSQL database")
+        return self
+
+    @model_validator(mode="after")
+    def _refuse_half_set(self):
+        for name, values in {
+            "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SID": (self.TWILIO_ACCOUNT_SID, self.TWILIO_AUTH_TOKEN, self.TWILIO_VERIFY_SID),
+            "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET": (self.RAZORPAY_KEY_ID, self.RAZORPAY_KEY_SECRET),
+        }.items():
+            if any(values) and not all(values):
+                raise ValueError(f"Set {name} together, or leave them all empty")
+        if self.demo_phones and not re.fullmatch(r"\d{6}", self.DEMO_CODE):
+            raise ValueError("DEMO_PHONES needs DEMO_CODE set to 6 digits")
+        if self.demo_phones & self.admin_phones:
+            raise ValueError("An admin's number can't be in DEMO_PHONES: many people know that code")
+        return self
+
+    @property
+    def demo_phones(self) -> set[str]:
+        return {p.strip() for p in self.DEMO_PHONES.split(",") if p.strip()}
+
+    @property
+    def admin_phones(self) -> set[str]:
+        return {p.strip() for p in self.ADMIN_PHONES.split(",") if p.strip()}
 
 
 settings = Settings()

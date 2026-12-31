@@ -24,7 +24,14 @@
       "expo-font",
       "expo-status-bar",
       "expo-sharing",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Fixora uses your location to fill in your address, and to show customers where their professional is."
+        }
+      ]
     ]
   }
 }

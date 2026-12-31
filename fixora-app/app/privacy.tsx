@@ -7,7 +7,7 @@ import { Text } from '@/components/ui';
 const SECTIONS = [
   { h: 'What we collect', b: 'Your name, phone number, email, service address and booking history. With your permission, device location to find professionals near you and profile photos you upload.' },
   { h: 'How we use it', b: 'To match you with professionals, process payments, send booking updates, provide support and improve Fixora. We do not sell your personal data.' },
-  { h: 'Location', b: 'Location is used only while you are arranging or tracking a booking. You can switch to entering your address manually at any time.' },
+  { h: 'Location', b: 'Your phone’s location is used only if you tap “Use my current location”; otherwise just the address you type is used. A professional’s live location is shared with their customer only while they are on the way.' },
   { h: 'Sharing', b: 'We share only what a professional needs to reach you — your name, address and phone for an active job. Payment details are handled by secured payment partners.' },
   { h: 'Your choices', b: 'You can edit your profile, remove saved addresses, and request deletion of your account and data from Help & support.' },
   { h: 'Security', b: 'Data is encrypted in transit. Start OTPs ensure work begins only with your consent. Never share an OTP before the professional arrives.' },

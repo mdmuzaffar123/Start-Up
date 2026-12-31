@@ -1,92 +1,148 @@
-import React from 'react';
-import { View, Pressable } from 'react-native';
-import { router } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { View, Pressable, TextInput, Linking } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { isLoggedIn, useAuth } from '@/store/auth';
+import { bookingTitle, useBooking } from '@/store/booking';
+import { messagesApi, type Ticket } from '@/store/messages';
+import { formatMoment } from '@/lib/slots';
 
-const quick = ['Work was incomplete', 'Something was damaged', 'Partner was late', 'Wrong amount charged'];
-const topics = [
-  { initial: 'B', label: 'Booking & reschedule', meta: 'Slots, cancellation fees', bg: C.brandSoft, fg: C.brand },
-  { initial: '₹', label: 'Payments & refunds', meta: 'Failed pay, wallet, invoice', bg: '#EAEDF6', fg: '#3C4A8B' },
-  { initial: 'Q', label: 'Service quality', meta: 'Re-service, guarantee', bg: '#E8F1E6', fg: '#3F6B2E' },
-  { initial: 'P', label: 'Partner conduct', meta: 'Behaviour, ID check', bg: C.accentSoft, fg: C.accentInk },
-  { initial: 'W', label: 'Warranty claim', meta: 'Within 30 days of a job', bg: '#F2EDE4', fg: '#7A5F22' },
-  { initial: 'A', label: 'Account & privacy', meta: 'Data, login, delete', bg: '#EDEDF7', fg: '#5B4A8B' },
-];
-const faq = [
-  'How does the 30-day service guarantee work?',
-  'When is the cancellation fee charged?',
-  'Who pays if something breaks during a job?',
-  'How do I get a GST invoice for my company?',
+const TOPICS = ['Booking & reschedule', 'Payments & refunds', 'Service quality', 'Professional’s conduct', 'Warranty claim', 'Account & privacy', 'Something else'];
+
+const FAQ = [
+  { q: 'How does the 30-day service guarantee work?', a: 'If the same problem comes back within 30 days, send us a “Warranty claim” request here with your booking and we will arrange a free revisit.' },
+  { q: 'Can I cancel or move a booking for free?', a: 'Yes, until your professional sets off. After that the booking can no longer be changed in the app.' },
+  { q: 'When do I get my refund?', a: 'Wallet payments come back to your wallet at once. Online payments go back the way you paid, usually in 5 to 7 working days.' },
+  { q: 'How do I get an invoice?', a: 'Open My bookings, choose the completed visit and tap “Download invoice”.' },
 ];
 
 export default function Support() {
+  const { topic: startTopic } = useLocalSearchParams<{ topic?: string }>();
+  useAuth((s) => s.token); // re-render on login and logout
+  const loggedIn = isLoggedIn();
+  const bookings = useBooking((s) => s.bookings) ?? [];
+  const [topic, setTopic] = useState<string | null>(TOPICS.find((t) => t === startTopic) ?? null);
+  const [code, setCode] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const load = useCallback(() => {
+    if (loggedIn) messagesApi.tickets().then(setTickets, () => {});
+  }, [loggedIn]);
+  useFocusEffect(load);
+
+  const send = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await messagesApi.ask({ topic: topic!, message: message.trim(), bookingCode: code });
+      setMessage('');
+      setTopic(null);
+      setCode(null);
+      setNotice({ ok: true, text: 'Sent. We will reply here and in your notifications.' });
+      load();
+    } catch (e) {
+      setNotice({ ok: false, text: (e as Error).message });
+    }
+    setBusy(false);
+  };
+
   return (
-    <Screen edges={['top']} header={<Header title="Help & support" />}>
-      <Card raised style={{ margin: space.lg, marginBottom: 12 }}>
-        <Text variant="overline" color={C.muted} style={{ marginBottom: 10 }}>Recent booking</Text>
-        <Row style={{ gap: 12, paddingBottom: 13, marginBottom: 13, borderBottomWidth: 1, borderColor: C.hairline }}>
-          <View style={{ width: 42, height: 42, borderRadius: radius.md, backgroundColor: C.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, color: C.brand }}>D</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong">Deep cleaning — 2 BHK</Text>
-            <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>FIX-2A7K41 · 31 Dec · ₹3,805</Text>
-          </View>
-        </Row>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {quick.map((q) => (
-            <View key={q} style={{ borderWidth: 1.5, borderColor: C.borderStrong, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 9 }}>
-              <Text variant="small" color={C.ink2} style={{ fontFamily: 'Inter_500Medium' }}>{q}</Text>
-            </View>
-          ))}
-        </View>
+    <Screen edges={['top']} header={<Header title="Help & support" />} contentStyle={{ padding: space.lg, gap: 12 }}>
+      <Card raised>
+        <Text variant="h3" style={{ marginBottom: 4 }}>Send us a message</Text>
+        <Text variant="small" color={C.muted} style={{ marginBottom: 13 }}>What is it about?</Text>
+        <Chips options={TOPICS.map((t) => ({ id: t, label: t }))} value={topic} onChange={setTopic} />
+        {!!topic && !loggedIn && <Button title="Log in to send it" full style={{ marginTop: 14 }} onPress={() => router.push('/login')} />}
+        {!!topic && loggedIn && (
+          <>
+            {bookings.length > 0 && (
+              <>
+                <Text variant="small" color={C.muted} style={{ marginTop: 16, marginBottom: 9 }}>Which booking? (optional)</Text>
+                <Chips options={bookings.slice(0, 4).map((b) => ({ id: b.code, label: `${bookingTitle(b)} · ${b.code}` }))} value={code} onChange={setCode} />
+              </>
+            )}
+            <TextInput
+              accessibilityLabel="Your message"
+              value={message}
+              onChangeText={setMessage}
+              maxLength={2000}
+              placeholder="Tell us what happened"
+              placeholderTextColor={C.faint}
+              multiline
+              style={{ marginVertical: 14, borderWidth: 1.5, borderColor: C.border, borderRadius: radius.card, padding: 12, fontFamily: 'Inter_400Regular', fontSize: 14, color: C.ink, minHeight: 96, textAlignVertical: 'top' }}
+            />
+            <Button title={busy ? 'Sending…' : 'Send'} full disabled={busy || message.trim().length < 5} onPress={send} />
+          </>
+        )}
+        {!!notice && <Text variant="small" color={notice.ok ? C.success : C.danger} style={{ marginTop: 12 }}>{notice.text}</Text>}
       </Card>
 
-      <Row style={{ gap: 10, marginHorizontal: space.lg, marginBottom: 14 }}>
-        <Button title="Chat with us" left={<Icon name="chat" size={17} color={C.surface} />} style={{ flex: 1, minHeight: 48 }} />
-        <Button title="Call us" kind="secondary" left={<Icon name="phone" size={17} color={C.ink} />} style={{ flex: 1, minHeight: 48 }} />
-      </Row>
-
-      <View style={{ paddingHorizontal: space.lg }}>
-        <Text variant="h3" style={{ marginBottom: 12 }}>Browse a topic</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {topics.map((t) => (
-            <View key={t.label} style={{ width: '47.5%', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: radius.card, padding: 14, gap: 8 }}>
-              <View style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, color: t.fg }}>{t.initial}</Text>
-              </View>
-              <Text variant="bodyStrong">{t.label}</Text>
-              <Text variant="caption" color={C.faint}>{t.meta}</Text>
+      {tickets.length > 0 && (
+        <Card raised>
+          <Text variant="h3" style={{ marginBottom: 6 }}>Your requests</Text>
+          {tickets.map((t) => (
+            <View key={t.id} style={{ paddingVertical: 12, borderTopWidth: 1, borderColor: C.hairline }}>
+              <Row style={{ justifyContent: 'space-between', gap: 10 }}>
+                <Text variant="smallStrong" style={{ flex: 1 }}>{t.topic}{t.bookingCode ? ` · ${t.bookingCode}` : ''}</Text>
+                <Text variant="caption" color={t.status === 'answered' ? C.success : C.muted}>{t.status === 'answered' ? 'Answered' : 'Waiting'}</Text>
+              </Row>
+              <Text variant="small" color={C.ink2} style={{ marginTop: 4 }}>{t.message}</Text>
+              {!!t.reply && (
+                <View style={{ marginTop: 9, backgroundColor: C.brandTint, borderRadius: radius.md, padding: 11 }}>
+                  <Text variant="small" color={C.brandDark}>Fixora: {t.reply}</Text>
+                </View>
+              )}
+              <Text variant="caption" color={C.faint} style={{ marginTop: 6 }}>{formatMoment(t.createdAt)}</Text>
             </View>
           ))}
-        </View>
-      </View>
+        </Card>
+      )}
 
-      <Card raised style={{ margin: space.lg }}>
+      <Card raised>
         <Text variant="h3" style={{ marginBottom: 4 }}>Common questions</Text>
-        {faq.map((q, i) => (
-          <Row key={q} style={{ gap: 12, paddingVertical: 13, borderBottomWidth: i < faq.length - 1 ? 1 : 0, borderColor: C.hairline }}>
-            <Text variant="small" style={{ flex: 1 }}>{q}</Text>
-            <Icon name="chevron" size={16} color={C.hint} />
-          </Row>
+        {FAQ.map((f, i) => (
+          <Pressable key={f.q} accessibilityRole="button" onPress={() => setOpen(open === f.q ? null : f.q)} style={{ paddingVertical: 13, borderBottomWidth: i < FAQ.length - 1 ? 1 : 0, borderColor: C.hairline }}>
+            <Row style={{ gap: 12 }}>
+              <Text variant="small" style={{ flex: 1, fontFamily: 'Inter_500Medium' }}>{f.q}</Text>
+              <View style={{ transform: [{ rotate: open === f.q ? '90deg' : '0deg' }] }}><Icon name="chevron" size={16} color={C.hint} /></View>
+            </Row>
+            {open === f.q && <Text variant="small" color={C.muted} style={{ marginTop: 8 }}>{f.a}</Text>}
+          </Pressable>
         ))}
       </Card>
 
-      <Card style={{ marginHorizontal: space.lg, backgroundColor: C.dangerSoft, borderWidth: 1.5, borderColor: C.dangerEdge }}>
+      <Card style={{ backgroundColor: C.dangerSoft, borderWidth: 1.5, borderColor: C.dangerEdge }}>
         <Row style={{ gap: 12, alignItems: 'flex-start' }}>
           <Icon name="shield" size={20} color={C.danger} />
           <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong">Feel unsafe during a visit?</Text>
-            <Text variant="small" color="#7A2A24" style={{ marginTop: 4, marginBottom: 12 }}>
-              Tap SOS to alert the Fixora safety desk and share your live location with emergency contacts.
-            </Text>
-            <Button title="SOS — alert safety desk" full kind="accent" style={{ backgroundColor: C.danger, minHeight: 44 }} />
+            <Text variant="bodyStrong">In danger during a visit?</Text>
+            <Text variant="small" color="#7A2A24" style={{ marginTop: 4, marginBottom: 12 }}>Call 112, India's emergency number, first. Then tell us here.</Text>
+            <Button title="Call 112" full style={{ backgroundColor: C.danger, minHeight: 44 }} onPress={() => Linking.openURL('tel:112')} />
           </View>
         </Row>
       </Card>
     </Screen>
+  );
+}
+
+function Chips({ options, value, onChange }: { options: { id: string; label: string }[]; value: string | null; onChange: (id: string | null) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {options.map((o) => {
+        const on = value === o.id;
+        return (
+          <Pressable key={o.id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(on ? null : o.id)} style={{ borderWidth: 1.5, borderColor: on ? C.brand : C.borderStrong, backgroundColor: on ? C.brandSoft : C.surface, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 9 }}>
+            <Text variant="small" color={on ? C.brandDark : C.ink2}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

@@ -1,63 +1,71 @@
 import React, { useState } from 'react';
-import { View, TextInput, Pressable, KeyboardTypeOptions } from 'react-native';
-import { router } from 'expo-router';
+import { View, Pressable } from 'react-native';
+import { Redirect, router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { Field } from '@/components/Field';
 import { useCatalog } from '@/store/catalog';
+import { isLoggedIn } from '@/store/auth';
+import { useProfile } from '@/store/profile';
+import { usePartner } from '@/store/partner';
+import { notify } from '@/lib/dialog';
 
 /**
- * Worker (professional) onboarding. Collects the details Fixora needs to verify
- * an honest worker before they can take jobs: identity, trade, experience,
- * work area, and documents. In production this posts to the admin verification
- * queue; here it validates locally and routes to the partner dashboard.
+ * Worker (professional) registration. Saved as "pending" until the Fixora team has
+ * checked the person's ID and approves them (`python -m app.admin` in the backend).
+ * Only the last 4 Aadhaar digits are asked for: the law restricts storing the rest.
  */
 export default function Register() {
   const categories = useCatalog((s) => s.categories);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const profile = useProfile();
+  const [name, setName] = useState(profile.name);
   const [exp, setExp] = useState('');
   const [pincode, setPincode] = useState('');
   const [aadhaar, setAadhaar] = useState('');
-  const [pan, setPan] = useState('');
   const [trades, setTrades] = useState<string[]>([]);
-  const [photo, setPhoto] = useState(false);
-  const [idDoc, setIdDoc] = useState(false);
   const [policeConsent, setPoliceConsent] = useState(false);
   const [privacy, setPrivacy] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const toggleTrade = (slug: string) =>
     setTrades((t) => (t.includes(slug) ? t.filter((x) => x !== slug) : [...t, slug]));
 
-  const detailsOk =
+  const canSubmit =
     name.trim().length > 2 &&
-    phone.replace(/\D/g, '').length === 10 &&
     trades.length > 0 &&
-    aadhaar.replace(/\D/g, '').length === 12;
+    /^[1-9]\d{5}$/.test(pincode) &&
+    aadhaar.length === 4 &&
+    policeConsent &&
+    privacy;
 
-  // The privacy checkbox is the explicit gate on the CTA.
-  const canSubmit = detailsOk && privacy;
+  if (!isLoggedIn()) return <Redirect href="/partner" />;
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await usePartner.getState().register({
+        name: name.trim(),
+        trades,
+        experienceYears: Number(exp || 0),
+        pincode,
+        aadhaarLast4: aadhaar,
+        consent: true,
+      });
+      router.replace('/partner');
+    } catch (e) {
+      notify("Couldn't register", (e as Error).message);
+      setBusy(false);
+    }
+  };
 
   return (
     <Screen
       edges={['top']}
-      header={<Header title="Join as a professional" step="Verification" />}
+      header={<Header title="Join as a professional" onBack={() => router.replace('/(tabs)')} />}
       footer={
-        <View>
-          <Button
-            title="Accept Privacy & Policy and register"
-            full
-            disabled={!canSubmit}
-            onPress={() => router.replace('/partner')}
-          />
-          <Pressable onPress={() => router.replace('/login')} style={{ marginTop: 12, alignItems: 'center' }}>
-            <Text variant="small" color={C.muted}>
-              Already registered? <Text variant="smallStrong" color={C.brandDark}>Log in with mobile or email</Text>
-            </Text>
-          </Pressable>
-        </View>
+        <Button title={busy ? 'Sending…' : 'Register'} full disabled={!canSubmit || busy} onPress={submit} />
       }
     >
       <View style={{ backgroundColor: C.brandDark, paddingHorizontal: space.screen, paddingVertical: 18, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -75,8 +83,7 @@ export default function Register() {
       <Card raised style={{ margin: space.lg, marginBottom: 12 }}>
         <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>Your details</Text>
         <Field label="Full name (as on ID)" value={name} onChange={setName} placeholder="Rohit Kumar" />
-        <Field label="Mobile number" value={phone} onChange={(t) => setPhone(t.replace(/[^0-9]/g, '').slice(0, 10))} placeholder="98765 43210" keyboardType="number-pad" prefix="+91" />
-        <Field label="Email (optional)" value={email} onChange={setEmail} placeholder="rohit@email.com" keyboardType="email-address" />
+        <Field label="Mobile number" value={profile.phone} onChange={() => {}} editable={false} />
         <Field label="Years of experience" value={exp} onChange={(t) => setExp(t.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="6" keyboardType="number-pad" last />
       </Card>
 
@@ -99,18 +106,9 @@ export default function Register() {
       <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
         <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>Work area & identity</Text>
         <Field label="Primary work pincode" value={pincode} onChange={(t) => setPincode(t.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="201309" keyboardType="number-pad" />
-        <Field label="Aadhaar number" value={aadhaar} onChange={(t) => setAadhaar(t.replace(/[^0-9]/g, '').slice(0, 12))} placeholder="1234 5678 9012" keyboardType="number-pad" />
-        <Field label="PAN (for payouts)" value={pan} onChange={(t) => setPan(t.toUpperCase().slice(0, 10))} placeholder="ABCDE1234F" last />
-      </Card>
-
-      <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
-        <Text variant="overline" color={C.muted} style={{ marginBottom: 12 }}>Upload documents</Text>
-        <Row style={{ gap: 10 }}>
-          <Upload label="Profile photo" done={photo} onPress={() => setPhoto((v) => !v)} icon="camera" />
-          <Upload label="Aadhaar / ID" done={idDoc} onPress={() => setIdDoc((v) => !v)} icon="shield" />
-        </Row>
+        <Field label="Last 4 digits of your Aadhaar" value={aadhaar} onChange={(t) => setAadhaar(t.replace(/\D/g, '').slice(0, 4))} placeholder="9012" keyboardType="number-pad" last />
         <Text variant="caption" color={C.faint} style={{ marginTop: 11 }}>
-          A clear face photo and a government ID. We never show your documents to customers.
+          We'll call you to check your ID and photo. Never send your full Aadhaar number or an OTP to anyone.
         </Text>
       </Card>
 
@@ -130,64 +128,9 @@ export default function Register() {
       </Card>
 
       <Text variant="caption" color={C.faint} style={{ paddingHorizontal: space.xxl, textAlign: 'center' }}>
-        Verification usually takes 24–48 hours. You'll get a notification when you're approved to take jobs.
+        You'll see jobs in this app once you're approved.
       </Text>
     </Screen>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  placeholder,
-  keyboardType,
-  prefix,
-  last,
-}: {
-  label: string;
-  value: string;
-  onChange: (t: string) => void;
-  placeholder: string;
-  keyboardType?: KeyboardTypeOptions;
-  prefix?: string;
-  last?: boolean;
-}) {
-  return (
-    <View style={{ marginBottom: last ? 0 : 16 }}>
-      <Text variant="smallStrong" color={C.muted} style={{ marginBottom: 7 }}>{label}</Text>
-      <Row style={{ borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface, borderRadius: radius.md, height: 48, paddingHorizontal: 13, gap: 9 }}>
-        {!!prefix && (
-          <>
-            <Text variant="bodyStrong">{prefix}</Text>
-            <View style={{ width: 1, height: 20, backgroundColor: C.border }} />
-          </>
-        )}
-        <TextInput
-          value={value}
-          onChangeText={onChange}
-          placeholder={placeholder}
-          placeholderTextColor={C.faint}
-          keyboardType={keyboardType}
-          autoCapitalize={keyboardType === 'email-address' ? 'none' : 'words'}
-          style={{ flex: 1, fontFamily: 'Inter_500Medium', fontSize: 15, color: C.ink }}
-        />
-      </Row>
-    </View>
-  );
-}
-
-function Upload({ label, done, onPress, icon }: { label: string; done: boolean; onPress: () => void; icon: 'camera' | 'shield' }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`Upload ${label}`}
-      style={{ flex: 1, aspectRatio: 1.35, borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: done ? C.brand : '#CFD4CC', backgroundColor: done ? C.brandSoft : C.sunken, alignItems: 'center', justifyContent: 'center', gap: 7 }}
-    >
-      <Icon name={done ? 'check' : icon} size={22} color={done ? C.brand : C.hint} filled={done} />
-      <Text variant="caption" color={done ? C.brandDark : C.muted} style={{ fontFamily: 'Inter_600SemiBold' }}>{done ? 'Uploaded' : label}</Text>
-    </Pressable>
   );
 }
 

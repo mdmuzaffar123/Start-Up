@@ -22,7 +22,7 @@ export default function ServiceDetail() {
   const saved = useSaved((s) => s.ids.includes(svc.id));
   const toggleSaved = useSaved((s) => s.toggle);
 
-  const onAdd = () => { add(svc.id); router.push('/checkout'); };
+  const onAdd = () => { add(svc.id, packsFromApi[pick]?.name); router.push('/checkout'); };
 
   return (
     <Screen

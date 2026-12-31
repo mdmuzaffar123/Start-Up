@@ -6,28 +6,43 @@ import { router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Text, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-
-const plans = [
-  { name: '3 months', price: '₹179', note: '₹60 / month', mint: false },
-  { name: '12 months', price: '₹499', note: 'Save 30% · ₹42 / month', mint: true },
-];
+import { isLoggedIn } from '@/store/auth';
+import { useAccount, useAccountRefresh } from '@/store/account';
+import { pay } from '@/store/payment';
+import { notify } from '@/lib/dialog';
+import { formatMoment } from '@/lib/slots';
+import { inr } from '@/lib/money';
 
 const benefits = [
-  { title: 'No visit fee, ever', desc: 'The ₹49 convenience fee is waived on every booking, including inspections.' },
-  { title: '10% off all services', desc: 'Applies on top of running offers, capped at ₹400 per booking.' },
-  { title: 'Priority 2-hour slots', desc: 'Same-day slots held for members until 2 hours before start time.' },
-  { title: '60-day guarantee', desc: 'Double the standard 30-day re-service window on every job.' },
-  { title: 'Dedicated support line', desc: 'A human answers in under 60 seconds, 8 AM to 10 PM.' },
+  { title: 'No visit fee, ever', desc: 'The ₹49 visit & convenience fee is waived on every booking.' },
+  { title: '10% off all services', desc: 'On top of coupons, up to ₹400 per booking.' },
 ];
 
-const savings = [
-  { label: 'Visit fees waived', amt: '₹539', w: '42%', c: C.brand },
-  { label: '10% discounts', amt: '₹1,020', w: '78%', c: C.accent },
-  { label: 'Member-only offers', amt: '₹180', w: '18%', c: C.brandMint },
-];
+const planName = (days: number) => (days > 300 ? '12 months' : '3 months');
 
 export default function Plus() {
-  const [plan, setPlan] = useState(1);
+  useAccountRefresh();
+  const account = useAccount((s) => s.account);
+  const [planId, setPlanId] = useState<'3m' | '12m'>('12m');
+  const [busy, setBusy] = useState(false);
+  const plans = account?.plusPlans ?? [{ id: '3m' as const, days: 91, price: 179 }, { id: '12m' as const, days: 365, price: 499 }];
+  const plan = plans.find((p) => p.id === planId)!;
+  const fromWallet = (account?.wallet ?? 0) >= plan.price;
+  const canBuy = !account || account.onlinePayments || fromWallet;
+
+  const join = async () => {
+    if (!isLoggedIn()) {
+      router.push('/login');
+      return;
+    }
+    setBusy(true);
+    try {
+      await pay({ purpose: 'plus', plan: plan.id, method: fromWallet ? 'wallet' : 'online' }, 'back');
+    } catch (e) {
+      notify("Couldn't join Plus", (e as Error).message);
+    }
+    setBusy(false);
+  };
   const insets = useSafeAreaInsets();
 
   return (
@@ -45,17 +60,19 @@ export default function Plus() {
             Pay once.{'\n'}Save on every fix.
           </Text>
           <Text variant="body" color={C.onDark} style={{ marginTop: 10 }}>
-            Members book 3.4× more often and save ₹2,100 a year on average across cleaning, AC and repairs.
+            {account?.plusUntil
+              ? `You're a member until ${formatMoment(account.plusUntil).split(',')[0]}. Buying again adds to it.`
+              : 'No visit fee and 10% off, on every booking.'}
           </Text>
         </View>
 
         <View style={{ paddingHorizontal: space.screen }}>
           <Row style={{ gap: 10, marginBottom: 18 }}>
-            {plans.map((p, i) => (
-              <Pressable key={p.name} onPress={() => setPlan(i)} style={{ flex: 1, borderWidth: 1.5, borderColor: plan === i ? C.accent : C.dark3, backgroundColor: plan === i ? '#241C17' : C.dark2, borderRadius: radius.card, padding: 14 }}>
-                <Text variant="small" color={C.onDark}>{p.name}</Text>
-                <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 21, color: C.surface, marginTop: 4 }}>{p.price}</Text>
-                <Text variant="caption" color={p.mint ? C.brandMint : C.onDark} style={{ marginTop: 3 }}>{p.note}</Text>
+            {plans.map((p) => (
+              <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: planId === p.id }} onPress={() => setPlanId(p.id)} style={{ flex: 1, borderWidth: 1.5, borderColor: planId === p.id ? C.accent : C.dark3, backgroundColor: planId === p.id ? '#241C17' : C.dark2, borderRadius: radius.card, padding: 14 }}>
+                <Text variant="small" color={C.onDark}>{planName(p.days)}</Text>
+                <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 21, color: C.surface, marginTop: 4 }}>{inr(p.price)}</Text>
+                <Text variant="caption" color={C.onDark} style={{ marginTop: 3 }}>{inr(p.price / (p.days / 30.4))} / month</Text>
               </Pressable>
             ))}
           </Row>
@@ -73,23 +90,6 @@ export default function Plus() {
             ))}
           </View>
 
-          <View style={{ backgroundColor: C.dark2, borderRadius: radius.sheet, padding: 18, marginBottom: 18 }}>
-            <Text variant="h3" color={C.surface}>Your savings last year</Text>
-            <Text variant="small" color="#A7AFA7" style={{ marginBottom: 14 }}>Based on your 11 bookings in 2026</Text>
-            {savings.map((s) => (
-              <Row key={s.label} style={{ gap: 11, marginBottom: 11 }}>
-                <Text variant="small" color={C.onDark} style={{ width: 104 }}>{s.label}</Text>
-                <View style={{ flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: C.dark3, overflow: 'hidden' }}>
-                  <View style={{ height: '100%', width: s.w as any, backgroundColor: s.c, borderRadius: radius.pill }} />
-                </View>
-                <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 13, color: C.surface, width: 52, textAlign: 'right' }}>{s.amt}</Text>
-              </Row>
-            ))}
-            <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', borderTopWidth: 1, borderColor: C.dark3, borderStyle: 'dashed', marginTop: 10, paddingTop: 13 }}>
-              <Text variant="bodyStrong" color={C.surface}>Net saving after fee</Text>
-              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: C.brandMint }}>₹1,240</Text>
-            </Row>
-          </View>
         </View>
 
         <View style={{ height: 90 }} />
@@ -97,10 +97,10 @@ export default function Plus() {
 
       <View style={{ backgroundColor: C.dark2, borderTopWidth: 1, borderColor: C.dark3, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: Math.max(insets.bottom, 14) }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: C.surface }}>{plans[plan].price} / {plans[plan].name}</Text>
-          <Text variant="caption" color="#A7AFA7">Cancel any time · auto-renew off by default</Text>
+          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: C.surface }}>{inr(plan.price)} / {planName(plan.days)}</Text>
+          <Text variant="caption" color="#A7AFA7">{!canBuy ? 'Not on sale yet' : fromWallet ? 'Paid from your wallet · never renews by itself' : 'One payment · never renews by itself'}</Text>
         </View>
-        <Button title="Join Plus" kind="accent" onPress={() => router.push('/checkout')} />
+        <Button title={busy ? 'Opening…' : account?.plusUntil ? 'Extend' : 'Join Plus'} kind="accent" disabled={busy || !canBuy} onPress={join} />
       </View>
     </SafeAreaView>
   );

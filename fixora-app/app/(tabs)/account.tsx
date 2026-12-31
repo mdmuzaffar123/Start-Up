@@ -6,14 +6,12 @@ import { Screen, Overline } from '@/components/Screen';
 import { Text, Card, Row, Avatar, Button } from '@/components/ui';
 import { Icon, IconName } from '@/components/Icon';
 import { useProfile } from '@/store/profile';
-import { useAuth } from '@/store/auth';
+import { isLoggedIn, useAuth } from '@/store/auth';
+import { useAccount, useAccountRefresh } from '@/store/account';
+import { formatMoment } from '@/lib/slots';
+import { inr } from '@/lib/money';
+import { groupBookings, useBooking } from '@/store/booking';
 import { useT, useLang, LANGUAGES } from '@/store/i18n';
-
-const stats = [
-  { value: '11', label: 'Bookings' },
-  { value: '₹1,240', label: 'Saved with Plus' },
-  { value: '4.9', label: 'Rating given' },
-];
 
 type Item = { key: string; icon: IconName; meta?: string; href?: string; onPress?: () => void };
 
@@ -26,22 +24,37 @@ function rateApp() {
 
 export default function Account() {
   const t = useT();
+  useAuth((s) => s.token); // re-render on login and logout
   const { name, phone, email, photoUri, initials } = useProfile();
+  const bookings = useBooking((s) => s.bookings) ?? [];
+  const upcoming = groupBookings(bookings).upcoming.length;
+  useAccountRefresh();
+  const account = useAccount((s) => s.account);
+  const loggedIn = isLoggedIn();
+  const saved = bookings.filter((b) => b.status !== 'cancelled').reduce((sum, b) => sum + b.discount, 0);
+  const ratings = bookings.flatMap((b) => (b.rating ? [b.rating] : []));
+  const stats = [
+    { value: String(bookings.length), label: 'Bookings' },
+    { value: inr(saved), label: 'Saved' },
+    { value: ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '–', label: 'Rating given' },
+  ];
+  const wallet = account ? inr(account.wallet) : '–';
+  const plusUntil = account?.plusUntil ? formatMoment(account.plusUntil).split(',')[0] : null;
   const langCode = useLang((s) => s.code);
   const langName = LANGUAGES.find((l) => l.code === langCode)?.native ?? 'English';
 
   const g1: Item[] = [
-    { key: 'm_bookings', icon: 'calendar', meta: '2', href: '/(tabs)/bookings' },
+    { key: 'm_bookings', icon: 'calendar', meta: upcoming ? String(upcoming) : undefined, href: '/(tabs)/bookings' },
     { key: 'm_saved', icon: 'bookmark', href: '/saved' },
-    { key: 'm_addresses', icon: 'pin', meta: '3', href: '/location' },
-    { key: 'm_reviews', icon: 'star', meta: '9', href: '/rate' },
+    { key: 'm_addresses', icon: 'pin', href: '/location' },
+    { key: 'm_reviews', icon: 'star', href: '/rate' },
     { key: 'm_warranty', icon: 'shield', href: '/support' },
   ];
   const g2: Item[] = [
-    { key: 'm_payment', icon: 'card', meta: 'UPI, 1 card', href: '/checkout' },
-    { key: 'm_wallet', icon: 'wallet', meta: '₹420', href: '/wallet' },
-    { key: 'm_refer', icon: 'gift', meta: 'Get ₹150', href: '/refer' },
-    { key: 'm_plus', icon: 'star', meta: 'Member', href: '/(tabs)/plus' },
+    { key: 'm_wallet', icon: 'wallet', meta: wallet, href: '/wallet' },
+    { key: 'm_refer', icon: 'gift', meta: account ? `Get ${inr(account.referral.reward)}` : undefined, href: '/refer' },
+    { key: 'm_plus', icon: 'star', meta: plusUntil ? 'Member' : undefined, href: '/(tabs)/plus' },
+    { key: 'm_partner', icon: 'wrench', href: '/partner' },
     { key: 'm_language', icon: 'globe', meta: langName, href: '/language' },
   ];
   const g3: Item[] = [
@@ -61,8 +74,8 @@ export default function Account() {
             <Avatar initials={initials()} size={58} />
           )}
           <View style={{ flex: 1 }}>
-            <Text variant="h1">{name}</Text>
-            <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{phone} · {email}</Text>
+            <Text variant="h1">{name || 'Add your name'}</Text>
+            <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{[phone, email].filter(Boolean).join(' · ')}</Text>
           </View>
           <Button title={t('acc_edit')} kind="secondary" left={<Icon name="edit" size={15} color={C.ink} />} style={{ minHeight: 40, paddingHorizontal: 14 }} onPress={() => router.push('/profile-edit')} />
         </Row>
@@ -82,8 +95,8 @@ export default function Account() {
           <Icon name="star" size={20} color={C.surface} filled />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, color: C.surface }}>Fixora Plus member</Text>
-          <Text variant="caption" color={C.onDark} style={{ marginTop: 2 }}>Renews 14 Aug 2027 · ₹1,240 saved so far</Text>
+          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, color: C.surface }}>{plusUntil ? 'Fixora Plus member' : 'Join Fixora Plus'}</Text>
+          <Text variant="caption" color={C.onDark} style={{ marginTop: 2 }}>{plusUntil ? `Until ${plusUntil}` : 'No visit fee and 10% off every booking'}</Text>
         </View>
         <Icon name="chevron" size={16} color={C.faint} />
       </Pressable>
@@ -94,14 +107,14 @@ export default function Account() {
             <Icon name="wallet" size={16} color={C.brandDark} />
             <Text variant="small" color={C.brandDark}>Fixora wallet</Text>
           </Row>
-          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 20, color: C.brandDark }}>₹420</Text>
+          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 20, color: C.brandDark }}>{wallet}</Text>
         </Pressable>
         <Pressable onPress={() => router.push('/refer')} style={{ flex: 1, backgroundColor: C.accentSoft, borderRadius: radius.card, padding: 15 }}>
           <Row style={{ gap: 7, marginBottom: 6 }}>
             <Icon name="gift" size={16} color="#8A4A18" />
             <Text variant="small" color="#8A4A18">Refer & earn</Text>
           </Row>
-          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 20, color: '#8A4A18' }}>₹150</Text>
+          <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 20, color: '#8A4A18' }}>{account ? inr(account.referral.reward) : 'Invite'}</Text>
         </Pressable>
       </Row>
 
@@ -115,7 +128,11 @@ export default function Account() {
       <MenuGroup items={g3} t={t} />
 
       <View style={{ paddingHorizontal: space.lg, paddingTop: 4 }}>
-        <Button title={t('acc_logout')} kind="secondary" full style={{ minHeight: 46, borderColor: C.accentEdge }} onPress={() => useAuth.getState().signOut()} />
+        {loggedIn ? (
+          <Button title={t('acc_logout')} kind="secondary" full style={{ minHeight: 46, borderColor: C.accentEdge }} onPress={() => useAuth.getState().signOut()} />
+        ) : (
+          <Button title="Log in" full style={{ minHeight: 46 }} onPress={() => router.push('/login')} />
+        )}
         <Text variant="caption" center color={C.hint} style={{ marginTop: 12 }}>Fixora v0.1.0 · Made in Noida</Text>
       </View>
     </Screen>

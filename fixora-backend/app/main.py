@@ -9,25 +9,20 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import Base, engine
-from app.db.seed import seed
-from app.models import catalog as _catalog  # noqa: F401  (register tables)
-from app.models import user as _user  # noqa: F401  (register tables)
-from app.api.routes import auth, catalog, health
+from app.core.database import engine
+from app.db.migrate import prepare_database
+from app.api.routes import account, addresses, admin, auth, bookings, catalog, health, partner, payments
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Dev convenience: create tables and seed on startup.
-    # In production you'd use Alembic migrations instead.
-    Base.metadata.create_all(bind=engine)
-    seed()
+    prepare_database(engine)
     yield
 
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 
-origins = ["*"] if settings.CORS_ORIGINS == "*" else [o.strip() for o in settings.CORS_ORIGINS.split(",")]
+origins = ["*"] if settings.CORS_ORIGINS == "*" else [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -39,6 +34,13 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(catalog.router)
+app.include_router(bookings.router)
+app.include_router(addresses.router)
+app.include_router(partner.router)
+app.include_router(payments.router)
+app.include_router(account.router)
+app.include_router(admin.router)
+app.include_router(admin.page)
 
 
 @app.get("/", tags=["health"])

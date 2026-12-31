@@ -1,20 +1,51 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Pressable } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
-import { Text, Button, Row, Badge } from '@/components/ui';
+import { Text, Button, Row } from '@/components/ui';
 import { useAuth } from '@/store/auth';
-import { formatPhone, verifyOtp } from '@/lib/auth';
+import { ApiError } from '@/lib/client';
+import { formatPhone, requestOtp, verifyOtp } from '@/lib/auth';
+
+/** The server's limit between codes. */
+const RESEND_SECONDS = 30;
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'];
 
+/** Where to go after login. `next` comes from the link that opened the login screen. */
+function goOn(next?: string) {
+  if (next === 'partner') router.replace('/partner');
+  else if (next === 'checkout') router.replace('/checkout');
+  else router.replace({ pathname: '/location', params: { next: 'home' } });
+}
+
 export default function Otp() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const { phone, devCode, offline } = useAuth();
   const [otp, setOtp] = useState(devCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const full = otp.length === 6;
+  const [wait, setWait] = useState(RESEND_SECONDS);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const id = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(id);
+  }, [wait]);
+
+  const resend = async () => {
+    setError(null);
+    setWait(RESEND_SECONDS);
+    setOtp(''); // the old code stops working
+    try {
+      const { devCode: fresh } = await requestOtp(phone);
+      useAuth.getState().setPending(phone, fresh, false);
+      setOtp(fresh ?? '');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't reach Fixora. Check your connection and try again.");
+    }
+  };
 
   const display = formatPhone(phone);
 
@@ -28,14 +59,14 @@ export default function Otp() {
     setError(null);
     if (offline) {
       useAuth.getState().setSession('offline', { id: 0, phone, name: '', email: '', role: 'customer' });
-      router.replace('/location');
+      goOn(next);
       return;
     }
     setBusy(true);
     try {
       const { token, user } = await verifyOtp(phone, otp);
       useAuth.getState().setSession(token, user);
-      router.replace('/location');
+      goOn(next);
     } catch (e) {
       setError((e as Error).message || 'Invalid code');
       setBusy(false);
@@ -88,10 +119,11 @@ export default function Otp() {
           })}
         </Row>
 
-        <Row style={{ paddingHorizontal: space.screen, paddingTop: 14, justifyContent: 'space-between' }}>
-          <Text variant="small" color={C.muted}>Resend code in 0:24</Text>
-          <Badge label="Auto-reading SMS" />
-        </Row>
+        {!offline && (
+          <Pressable accessibilityRole="button" disabled={wait > 0} onPress={resend} style={{ alignSelf: 'flex-start', paddingHorizontal: space.screen, paddingTop: 14 }}>
+            <Text variant={wait > 0 ? 'small' : 'smallStrong'} color={wait > 0 ? C.muted : C.brandDark}>{wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}</Text>
+          </Pressable>
+        )}
 
         {error ? (
           <Text variant="small" color={C.danger} style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>{error}</Text>
