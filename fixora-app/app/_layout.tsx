@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { SplashScreen } from '@/components/SplashScreen';
 import { useCatalog } from '@/store/catalog';
 import { useAuth } from '@/store/auth';
+import { useLang } from '@/store/i18n';
 import { useBooking } from '@/store/booking';
 import { useAddresses, useDefaultAddress } from '@/store/addresses';
 import { usePartner } from '@/store/partner';
@@ -48,7 +49,7 @@ export default function RootLayout() {
     const id = setTimeout(() => setMinPlayed(true), 2800);
     // Pull the live catalog from the backend while the splash plays.
     useCatalog.getState().hydrate();
-    useAuth.getState().restore().finally(() => setSessionReady(true));
+    Promise.all([useAuth.getState().restore(), useLang.getState().restore()]).finally(() => setSessionReady(true));
     return () => clearTimeout(id);
   }, []);
 
@@ -70,12 +71,17 @@ export default function RootLayout() {
     };
   }, [token]);
 
+  const pathname = usePathname();
+  const working = useRef(false);
+  working.current = pathname.startsWith('/partner');
+
   // Whenever the session ends (log out, or the server rejects it), go to login.
+  // Professionals have their own way in, which brings them back to their jobs.
   useEffect(() => {
     if (!ready) return;
     const toLogin = () => {
       if (router.canDismiss()) router.dismissAll();
-      router.replace('/login');
+      router.replace(working.current ? '/partner' : '/login');
     };
     return useAuth.subscribe((s, prev) => {
       if (prev.token && !s.token) toLogin();
@@ -84,7 +90,6 @@ export default function RootLayout() {
 
   // Someone opening the app straight into Home sees where we'll come to, once.
   const address = useDefaultAddress();
-  const pathname = usePathname();
   const [arriving, setArriving] = useState(false);
   const decided = useRef(false);
   if (ready && !decided.current) {

@@ -49,7 +49,7 @@ export default function Location() {
       if (found.pincode) setPincode(found.pincode);
       setPoint(p);
     } catch (e) {
-      notify("Couldn't find you", (e as Error).message);
+      notify("Couldn't find you", `${(e as Error).message} Or type your address below.`);
     }
     setLocating(false);
   };

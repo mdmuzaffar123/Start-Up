@@ -1,11 +1,14 @@
 import { useCallback, useState } from 'react';
 import { create } from 'zustand';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, type Href } from 'expo-router';
 import { request } from '@/lib/client';
 import { currentPoint } from '@/lib/location';
 import type { BookingItem, BookingStatus } from '@/lib/bookings';
-import type { Slot } from '@/lib/slots';
+import type { AuthUser } from '@/lib/auth';
+import type { Category } from '@/data/catalog';
+import { dateParts, formatTime, type Slot } from '@/lib/slots';
 import { asUser, isLoggedIn, useAuth } from '@/store/auth';
+import { p } from '@/store/i18n';
 
 export type Partner = {
   name: string;
@@ -15,7 +18,19 @@ export type Partner = {
   pincode: string;
   status: 'pending' | 'approved' | 'rejected';
   online: boolean;
+  /** How far they'll go for a job. */
+  travelKm: number;
+  trainingDone: string[];
+  /** Only the last digits of the account number and PAN ever reach the app. */
+  bank: Bank | null;
+  /** People they bring along, once our team has checked them. */
+  helpers: { id: number; name: string; phone: string; status: 'pending' | 'approved' | 'rejected' }[];
 };
+
+export type Bank = { accountName: string; accountLast4: string; ifsc: string; upi: string; panLast4: string; gstin: string };
+
+/** Null keeps the saved number. */
+export type NewBank = { accountName: string; accountNumber: string | null; ifsc: string; upi: string; pan: string | null; gstin: string };
 
 export type Registration = Pick<Partner, 'name' | 'trades' | 'experienceYears' | 'pincode'> & {
   aadhaarLast4: string;
@@ -53,6 +68,8 @@ export type Earnings = {
   collected: number;
   /** Negative when Fixora owes the worker. */
   owedToFixora: number;
+  /** Money already settled. Above zero: the worker paid Fixora. */
+  settlements: { amount: number; note: string; createdAt: string }[];
 };
 
 type PartnerState = {
@@ -71,6 +88,11 @@ type PartnerState = {
   start: (code: string, startCode: string) => Promise<void>;
   complete: (code: string, paymentCollected: boolean) => Promise<void>;
   rateCustomer: (code: string, rating: number) => Promise<void>;
+  change: (what: Partial<Pick<Partner, 'pincode' | 'travelKm' | 'experienceYears'>>) => Promise<void>;
+  saveBank: (bank: NewBank) => Promise<void>;
+  finishLesson: (lesson: string) => Promise<void>;
+  addHelper: (name: string, phone: string) => Promise<void>;
+  removeHelper: (id: number) => Promise<void>;
   /** Development servers only: skip the wait for approval. */
   devApprove: () => Promise<void>;
   reset: () => void;
@@ -78,8 +100,13 @@ type PartnerState = {
 
 const EMPTY = { me: undefined, open: [], mine: [], earnings: null, error: null };
 
-const get_ = <T>(path: string) => asUser((t) => request<T>(t, 'GET', `/partner${path}`));
-const post = <T>(path: string, body?: object) => asUser((t) => request<T>(t, 'POST', `/partner${path}`, body));
+const call = <T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: object) => asUser((t) => request<T>(t, method, `/partner${path}`, body));
+const get_ = <T>(path: string) => call<T>('GET', path);
+const post = <T>(path: string, body?: object) => call<T>('POST', path, body);
+
+/** A server that hasn't been updated yet leaves out the newer details. */
+const NEWER: Partial<Partner> = { travelKm: 25, trainingDone: [], bank: null, helpers: [] };
+const whole = <T extends Partner | null>(me: T): T => me && { ...NEWER, ...me };
 
 export const usePartner = create<PartnerState>((set, get) => {
   /** Do something, then reload, whether it worked or not: a refusal means our list was stale. */
@@ -99,7 +126,7 @@ export const usePartner = create<PartnerState>((set, get) => {
       const token = useAuth.getState().token;
       const isCurrent = () => useAuth.getState().token === token;
       try {
-        const me = await get_<Partner | null>('/me');
+        const me = whole(await get_<Partner | null>('/me'));
         if (me?.status !== 'approved') {
           if (isCurrent()) set({ ...EMPTY, me });
           return;
@@ -108,12 +135,12 @@ export const usePartner = create<PartnerState>((set, get) => {
           get_<{ open: OpenJob[]; mine: MyJob[] }>('/jobs'),
           get_<Earnings>('/earnings'),
         ]);
-        if (isCurrent()) set({ me, ...jobs, earnings, error: null });
+        if (isCurrent()) set({ me, ...jobs, earnings: { ...earnings, settlements: earnings.settlements ?? [] }, error: null });
       } catch (e) {
         if (isCurrent()) set({ error: (e as Error).message });
       }
     },
-    register: async (r) => set({ me: await post<Partner>('/register', r) }),
+    register: async (r) => set({ me: whole(await post<Partner>('/register', r)) }),
     setOnline: (online) => act('/online', { online }),
     accept: (code) => job(code, 'accept'),
     release: (code) => job(code, 'release'),
@@ -121,6 +148,11 @@ export const usePartner = create<PartnerState>((set, get) => {
     start: (code, startCode) => job(code, 'start', { startCode }),
     complete: (code, paymentCollected) => job(code, 'complete', { paymentCollected }),
     rateCustomer: (code, rating) => job(code, 'rate-customer', { rating }),
+    change: async (what) => set({ me: whole(await call<Partner>('PATCH', '/me', what)) }),
+    saveBank: async (bank) => set({ me: whole(await post<Partner>('/bank', bank)) }),
+    finishLesson: async (lesson) => set({ me: whole(await post<Partner>('/training', { lesson })) }),
+    addHelper: async (name, phone) => set({ me: whole(await post<Partner>('/helpers', { name, phone, agreed: true })) }),
+    removeHelper: async (id) => set({ me: whole(await call<Partner>('DELETE', `/helpers/${id}`)) }),
     devApprove: () => act('/dev-approve'),
     reset: () => set(EMPTY),
   };
@@ -188,4 +220,28 @@ export function jobsToDo(mine: MyJob[]): MyJob[] {
   return mine
     .filter(isActiveJob)
     .sort((a, b) => rank(a) - rank(b) || `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+}
+
+/** The lessons on the training page. The server knows the same names. */
+export const LESSONS = ['app', 'arrive', 'customer', 'safety', 'money'] as const;
+
+export type ProfileStep = { label: string; done: boolean; go: Href };
+
+/** What a finished profile needs. */
+export function profileSteps(me: Partner, user: AuthUser | null): ProfileStep[] {
+  return [
+    { label: 'My work area', done: true, go: '/partner/area' },
+    { label: 'Bank and tax details', done: !!me.bank, go: '/partner/bank' },
+    { label: 'Training', done: LESSONS.every((l) => me.trainingDone.includes(l)), go: '/partner/training' },
+    { label: 'Verify email', done: !!user?.login_email, go: user?.login_email ? '/profile-edit' : '/login?link=email' },
+  ];
+}
+
+export const tradeNames = (me: Partner, categories: Category[]) =>
+  me.trades.map((t) => p(categories.find((c) => c.slug === t)?.label ?? t)).join(', ');
+
+/** "Today, 31 Dec · 11:00 AM", in the worker's language. */
+export function when(slot: Slot): string {
+  const d = dateParts(slot.date);
+  return `${p(d.dow)}, ${d.day} ${p(d.mon)} · ${formatTime(slot.time)}`;
 }

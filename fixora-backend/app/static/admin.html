@@ -68,8 +68,15 @@
     const d = await call('GET', '/admin/api');
     out.hidden = false;
     const decide = (p, d, label, cls = '') => act(el('button', { textContent: label, className: cls }), async () => { await call('POST', `/admin/api/partners/${p.userId}/${d}`); await load() });
-    const worker = p => card(`${p.name} · ${p.status}`, [`${p.phone} · ${p.trades.join(', ')} · ${p.experienceYears} years`, `Pincode ${p.pincode} · Aadhaar ending ${p.aadhaarLast4}`],
+    const worker = p => card(`${p.name} · ${p.status}`, [`${p.phone} · ${p.trades.join(', ')} · ${p.experienceYears} years`, `Pincode ${p.pincode} · Aadhaar ending ${p.aadhaarLast4}`, p.owed > 0 && `Owes Fixora ${money(p.owed)}`],
       p.status !== 'approved' ? decide(p, 'approve', 'Approve') : null, p.status !== 'rejected' ? decide(p, 'reject', p.status === 'approved' ? 'Block' : 'Reject', 'plain') : null);
+    const paid = p => {
+      const ref = el('input', { placeholder: 'Bank or UPI reference', maxLength: 50 }); ref.setAttribute('aria-label', 'Reference');
+      return card(`${p.name}: ${money(-p.owed)}`, [p.phone, p.payTo || 'No bank details yet. Ask them to add these in the app.'], ref,
+        act(el('button', { textContent: 'I have sent it' }), async () => { await call('POST', `/admin/api/partners/${p.userId}/paid`, { amount: -p.owed, reference: ref.value.trim() }); await load() }));
+    };
+    const helper = h => card(h.name, [`${h.phone} · works with ${h.worksWith}`], ...[['approve', 'Approve', ''], ['reject', 'Reject', 'plain']].map(([d, label, cls]) =>
+      act(el('button', { textContent: label, className: cls }), async () => { await call('POST', `/admin/api/helpers/${h.id}/${d}`); await load() })));
     const ticket = t => {
       const text = el('textarea', { placeholder: 'Write a reply', rows: 2 }); text.setAttribute('aria-label', 'Reply');
       const c = card(`${t.topic} · ${t.status}`, [`${t.name || 'No name'} · ${t.phone}${t.bookingCode ? ' · ' + t.bookingCode : ''}`, t.message, t.reply && 'Reply: ' + t.reply]);
@@ -80,6 +87,8 @@
     main.replaceChildren(
       el('div', { className: 'stats' }, ...[['Accounts', d.customers], ['Bookings', d.bookingsTotal], ['Completed', d.completed], ['Paid for jobs', money(d.revenue)]].map(([k, v]) => el('div', { className: 'card' }, el('b', { textContent: v }), el('span', { className: 'muted', textContent: k })))),
       ...section('Workers waiting for approval', waiting, worker, 'Nobody is waiting. Check a worker\'s ID before approving them.'),
+      ...(d.helpers.length ? section('Helpers waiting to be checked', d.helpers, helper, '') : []),
+      ...section('Workers to pay', d.partners.filter(p => p.owed < 0), paid, 'Fixora owes nobody.'),
       ...(d.refunds.length ? section('Refunds that failed', d.refunds, r => card(money(r.amount), [r.providerPayment], act(el('button', { textContent: 'Try again' }), async () => { const x = await call('POST', `/admin/api/refunds/${r.ref}/retry`); if (x.status !== 'refunded') throw new Error('It failed again. Check this payment in Razorpay.'); await load() })), '') : []),
       ...section('Support requests', d.tickets, ticket, 'No requests yet.'),
       ...section('Bookings', d.bookings, b => card(`${b.code} · ${b.status.replaceAll('_', ' ')}`, [`${b.date} ${b.time} · ${b.contactName} ${b.phone} · ${b.area}`, `${money(b.total)} ${b.paymentStatus} · ${b.partnerName ?? 'no worker yet'}${b.rating ? ' · rated ' + b.rating : ''}`]), 'No bookings yet.'),

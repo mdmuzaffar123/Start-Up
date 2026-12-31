@@ -10,7 +10,7 @@ from app.api.deps import get_current_user, get_db
 from app.core.config import settings
 from app.models.booking import Booking
 from app.models.catalog import Category, Service
-from app.models.partner import Partner
+from app.models.partner import Partner, Settlement
 from app.models.user import User
 from app.schemas.partner import (
     CompleteIn, DayEarning, EarningsOut, JobsOut, LocationIn, MyJobOut, OnlineIn, OpenJobOut, PartnerIn, PartnerOut,
@@ -19,6 +19,7 @@ from app.schemas.partner import (
 from app.services.geo import distance_km
 from app.services.jobs import change, stamp, unassigned
 from app.services.notify import notify
+from app.services.partners import owed_to_fixora, profile
 from app.services.slots import IST, starts_at
 from app.services.wallet import ONLINE_CASHBACK, credit, reward_referral
 
@@ -69,7 +70,8 @@ def _my_job_out(job: Booking) -> MyJobOut:
 @router.get("/me", response_model=PartnerOut | None)
 def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """null if this user hasn't registered as a professional."""
-    return db.get(Partner, user.id)
+    partner = db.get(Partner, user.id)
+    return profile(db, partner) if partner else None
 
 
 @router.post("/register", response_model=PartnerOut, status_code=status.HTTP_201_CREATED)
@@ -85,7 +87,7 @@ def register(body: PartnerIn, user: User = Depends(get_current_user), db: Sessio
     user.role = "partner"  # opens the partner app at launch; permissions come from Partner.status
     db.add(partner)
     db.commit()
-    return partner
+    return profile(db, partner)
 
 
 @router.post("/online", response_model=PartnerOut)
@@ -94,7 +96,7 @@ def set_online(body: OnlineIn, partner: Partner = Depends(get_approved_partner),
     if not body.online:
         partner.lat = partner.lng = partner.located_at = None
     db.commit()
-    return partner
+    return profile(db, partner)
 
 
 @router.post("/location", status_code=status.HTTP_204_NO_CONTENT)
@@ -139,7 +141,7 @@ def _open_jobs(db: Session, partner: Partner) -> list[Booking]:
     jobs = db.scalars(q.order_by(Booking.date, Booking.time, Booking.id).limit(100)).all()
     can_do = set(db.scalars(select(Service.id).where(Service.category_slug.in_(partner.trades))))
     return [j for j in jobs if starts_at(j.date, j.time) > now and all(i.service_id in can_do for i in j.items)
-            and (_distance(partner, j) or 0) <= MAX_JOB_KM]
+            and (_distance(partner, j) or 0) <= min(MAX_JOB_KM, partner.travel_km)]
 
 
 @router.get("/jobs", response_model=JobsOut)
@@ -287,7 +289,10 @@ def earnings(partner: Partner = Depends(get_approved_partner), db: Session = Dep
         jobs_done=len(rows),
         rating=round(sum(ratings) / len(ratings), 2) if ratings else None,
         collected=sum(r.total for r in collected),
-        owed_to_fixora=sum(r.total for r in collected) - all_time,
+        owed_to_fixora=owed_to_fixora(db, partner.user_id).get(partner.user_id, 0),
+        settlements=db.scalars(
+            select(Settlement).where(Settlement.partner_id == partner.user_id).order_by(Settlement.id.desc()).limit(20)
+        ).all(),
     )
 
 
@@ -298,4 +303,4 @@ if settings.ENV == "dev":
         """DEV ONLY: approve yourself. For real workers use `python -m app.admin`."""
         partner.status = "approved"
         db.commit()
-        return partner
+        return profile(db, partner)

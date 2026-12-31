@@ -15,7 +15,7 @@ class Payment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     ref: Mapped[str] = mapped_column(String(40), unique=True, index=True)  # hard to guess; sent to the gateway
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    purpose: Mapped[str] = mapped_column(String(10))  # booking | tip | topup | plus | gift
+    purpose: Mapped[str] = mapped_column(String(10))  # booking | tip | topup | plus | gift | settle
     booking_id: Mapped[int | None] = mapped_column(ForeignKey("bookings.id"), nullable=True, index=True)
     plan: Mapped[str | None] = mapped_column(String(5), nullable=True)  # which Plus plan
     amount: Mapped[int] = mapped_column(Integer)  # rupees

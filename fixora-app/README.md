@@ -25,8 +25,10 @@ home-services marketplace (like Urban Company). One codebase ships two experienc
 - Help & support, Terms of Service, Privacy Policy, rate-the-app
 
 **Partner (service professional)**
-- Worker registration/consent form with verification, dashboard with online toggle,
-  job requests with distance, directions, active job + start-OTP + checklist, rating the customer, earnings
+- Three tabs, in English and Hindi: **Jobs** (one online switch, next job, new jobs), **Earnings** (this week, and
+  settling up with Fixora) and **Profile**
+- Registration with consent; a job in three steps (go, start with the customer's code, finish); rating the customer
+- Profile: checklist, helpers, job history, work area, training, help, bank/UPI/PAN/GST details, welfare policy
 
 ---
 
@@ -112,13 +114,16 @@ app/                       expo-router routes (file = screen)
   terms.tsx / privacy.tsx  Legal
   search.tsx / support.tsx / notifications.tsx / profile-edit.tsx
   partner/                 Fixora Partner app (separate stack)
-    register.tsx index.tsx job.tsx active.tsx earnings.tsx
+    (tabs)/                Jobs, Earnings, Profile
+    register.tsx job.tsx active.tsx history.tsx
+    details.tsx area.tsx bank.tsx team.tsx training.tsx welfare.tsx
 
 src/
   theme/tokens.ts          Colour, type, spacing, radius — single source of truth
   components/              Icon, ui primitives, Screen scaffold, service cards, SplashScreen, FloatingBars, LiveMap; home/ has the parts of Home
   data/catalog.ts          Bundled copy of the server's services, for when it can't be reached
   data/home.ts             What Home promotes: seasonal banner, spotlight, picks
+  data/partnerHindi.ts     Hindi for the partner app, keyed by the English text
   data/photos.ts           Photos from assets/photos (free ones from Pexels; credits in its README)
   store/                   zustand stores: cart, profile, booking, account, payment, messages, partner, …
   lib/location.ts          GPS position, and turning it into an address
@@ -151,7 +156,8 @@ src/
   needs a Google Maps key.
 - A professional's position is shared only while their app is open on the dashboard or the job.
 - i18n: core UI is translated; add keys/languages in `src/store/i18n.ts` (missing keys
-  fall back to English).
+  fall back to English). The partner app writes its English in place with `p('…')`; add the Hindi to
+  `src/data/partnerHindi.ts`. The chosen language is kept on the phone.
 
 ---
 

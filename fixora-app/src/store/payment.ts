@@ -22,6 +22,7 @@ type NewPayment =
   | { purpose: 'tip'; bookingCode: string; amount: number; method: 'online' | 'wallet' }
   | { purpose: 'topup'; amount: number; method: 'online' }
   | { purpose: 'gift'; amount: number; design: GiftDesign; message: string; method: 'online' }
+  | { purpose: 'settle'; method: 'online' }
   | { purpose: 'plus'; plan: '3m' | '12m'; method: 'online' | 'wallet' };
 
 type Pending = { payment: Payment; what: NewPayment; close: (paid: boolean) => void };
