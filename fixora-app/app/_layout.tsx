@@ -54,8 +54,12 @@ export default function RootLayout() {
       setSessionReady(true);
       countVisit();
     });
-    // Phones keep the app in memory for days, so coming back to it counts too.
-    const back = AppState.addEventListener('change', (s) => s === 'active' && countVisit());
+    // Phones keep the app in memory for days, so coming back to it counts too, and prices may have changed.
+    const back = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      countVisit();
+      useCatalog.getState().hydrate(60_000);
+    });
     return () => {
       clearTimeout(id);
       back.remove();

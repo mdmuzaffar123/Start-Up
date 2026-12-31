@@ -6,6 +6,7 @@ import { currentPoint } from '@/lib/location';
 import type { BookingItem, BookingStatus } from '@/lib/bookings';
 import type { AuthUser } from '@/lib/auth';
 import type { Category } from '@/data/catalog';
+import { useCatalog } from '@/store/catalog';
 import { dateParts, formatTime, type Slot } from '@/lib/slots';
 import { asUser, isLoggedIn, useAuth } from '@/store/auth';
 import { p } from '@/store/i18n';
@@ -238,7 +239,7 @@ export function profileSteps(me: Partner, user: AuthUser | null): ProfileStep[] 
 }
 
 export const tradeNames = (me: Partner, categories: Category[]) =>
-  me.trades.map((t) => p(categories.find((c) => c.slug === t)?.label ?? t)).join(', ');
+  me.trades.map((t) => p([...categories, ...useCatalog.getState().hidden.categories].find((c) => c.slug === t)?.label ?? t)).join(', ');
 
 /** "Today, 31 Dec · 11:00 AM", in the worker's language. */
 export function when(slot: Slot): string {

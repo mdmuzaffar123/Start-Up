@@ -28,13 +28,18 @@ export type Catalog = {
   categories: Category[];
   services: Service[];
   packages: Record<string, Package[]>;
+  /** No longer offered: only for naming what is in older bookings and workers' skills. */
+  hidden: { categories: Category[]; services: Service[] };
 };
+
+const photoUrl = (image?: string | null) => (image?.startsWith('/') ? API_URL + image : image ?? undefined);
+const split = <T,>(rows: (T & { hidden?: boolean })[]) => [rows.filter((r) => !r.hidden), rows.filter((r) => r.hidden)];
 
 /** Fetch categories + services from the backend and reshape to the app's types. */
 export async function fetchCatalog(): Promise<Catalog> {
   const [catsRes, svcsRes] = await Promise.all([
-    fetch(`${API_URL}/catalog/categories`),
-    fetch(`${API_URL}/catalog/services`),
+    fetch(`${API_URL}/catalog/categories?hidden=true`),
+    fetch(`${API_URL}/catalog/services?hidden=true`),
   ]);
   if (!catsRes.ok || !svcsRes.ok) {
     throw new Error(`Catalog request failed (${catsRes.status}/${svcsRes.status})`);
@@ -43,20 +48,14 @@ export async function fetchCatalog(): Promise<Catalog> {
   const catsJson = await catsRes.json();
   const svcsJson = await svcsRes.json();
 
-  const categories: Category[] = catsJson.map((c: any) => ({
-    slug: c.slug,
-    label: c.label,
-    icon: c.icon,
-    tint: c.tint,
-    image: c.image ?? undefined,
-  }));
+  const [categories, oldCategories] = split<Category>(catsJson.map((c: any) => ({ ...c, image: photoUrl(c.image) })));
 
   const packages: Record<string, Package[]> = {};
-  const services: Service[] = svcsJson.map((s: any) => {
+  const [services, oldServices] = split<Service>(svcsJson.map((s: any) => {
     if (Array.isArray(s.packages) && s.packages.length) packages[s.id] = s.packages;
     const { packages: _drop, ...service } = s;
-    return service as Service;
-  });
+    return { ...service, image: photoUrl(s.image) };
+  }));
 
-  return { categories, services, packages };
+  return { categories, services, packages, hidden: { categories: oldCategories, services: oldServices } };
 }

@@ -6,6 +6,7 @@ import { Bookings } from './pages/Bookings';
 import { Customers } from './pages/Customers';
 import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
+import { Services } from './pages/Services';
 import { SupportPage } from './pages/Support';
 import { Workers } from './pages/Workers';
 import type { Now } from './types';
@@ -23,6 +24,8 @@ export function App() {
             <Route path="bookings/:code?" element={<Bookings />} />
             <Route path="customers/:id?" element={<Customers />} />
             <Route path="workers/:id?" element={<Workers />} />
+            <Route path="services/category/:slug" element={<Services />} />
+            <Route path="services/:id?" element={<Services />} />
             <Route path="support" element={<SupportPage />} />
             <Route path="activity" element={<Activity />} />
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -41,6 +44,7 @@ const PAGES: { to: string; label: string; icon: IconName; waiting?: (n: Now) => 
   { to: '/bookings', label: 'Bookings', icon: 'bookings', waiting: (n) => n.attention.noWorker },
   { to: '/customers', label: 'Customers', icon: 'customers' },
   { to: '/workers', label: 'Workers', icon: 'workers', waiting: (n) => n.attention.workersWaiting },
+  { to: '/services', label: 'Services', icon: 'services' },
   { to: '/support', label: 'Support', icon: 'support', waiting: (n) => n.attention.messages + n.attention.helpersWaiting + n.attention.refunds },
   { to: '/activity', label: 'Activity', icon: 'activity' },
 ];

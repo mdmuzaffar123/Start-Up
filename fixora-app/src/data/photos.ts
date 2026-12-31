@@ -1,3 +1,6 @@
+import type { ImageSourcePropType } from 'react-native';
+import type { Category, Service } from './catalog';
+
 /** Bundled photos, so they show without a connection. Credits: assets/photos/README.md. */
 export const photos = {
   'ac-service': require('../../assets/photos/ac-service.jpg'),
@@ -51,6 +54,6 @@ const CATEGORY: Record<string, PhotoName> = {
   pest: 'mosquito',
 };
 
-/** Services are pictured by a photo with the same name as their id. */
-export const servicePhoto = (id: string): number | undefined => photos[id as PhotoName];
-export const categoryPhoto = (slug: string): number | undefined => (CATEGORY[slug] ? photos[CATEGORY[slug]] : undefined);
+/** The one uploaded on the admin website, or the app's own, which has the same name as the service's id. */
+export const servicePhoto = (s: Service): ImageSourcePropType | undefined => (s.image ? { uri: s.image } : photos[s.id as PhotoName]);
+export const categoryPhoto = (c: Category): ImageSourcePropType | undefined => (c.image ? { uri: c.image } : photos[CATEGORY[c.slug]]);

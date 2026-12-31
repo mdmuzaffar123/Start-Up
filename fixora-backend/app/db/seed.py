@@ -35,17 +35,17 @@ SERVICES = [
                    {"name": "Premium + sofa shampoo", "desc": "Everything in Standard plus 5-seater sofa shampoo and chimney degrease.", "price": 3399}]),
     dict(id="bathroom", category_slug="cleaning", name="Bathroom deep clean",
          meta="60–75 min · per bathroom · hard-water scrub", price=499, strike=None,
-         rating=4.78, reviews="9.2k", icon="broom", tint="pest", duration_label="60–75 min", popular=False,
+         rating=4.78, reviews="9.2k", icon="broom", tint="pest", duration_label="60–75 min", popular=True,
          included=["Floor, wall tile and grout descaling", "WC, washbasin and fittings sanitised", "Exhaust fan and mirror polish"],
          packages=[]),
     dict(id="sofa", category_slug="cleaning", name="Sofa shampoo — 5 seater",
          meta="90 min · foam + vacuum extraction", price=1099, strike=None,
-         rating=4.69, reviews="3.8k", icon="sofa", tint="carp", duration_label="90 min", popular=False,
+         rating=4.69, reviews="3.8k", icon="sofa", tint="carp", duration_label="90 min", popular=True,
          included=["Foam shampoo of all seats and cushions", "Vacuum extraction of dirt and mites", "Fabric-safe deodorise"],
          packages=[]),
     dict(id="kitchen", category_slug="cleaning", name="Kitchen + chimney degrease",
          meta="2–3 hrs · includes chimney filter wash", price=1349, strike=None,
-         rating=4.74, reviews="6.1k", icon="ac", tint="ac", duration_label="2–3 hrs", popular=False,
+         rating=4.74, reviews="6.1k", icon="ac", tint="ac", duration_label="2–3 hrs", popular=True,
          included=["Platform, tiles and cabinet degrease", "Chimney filter and hood wash", "Sink and drain descale"],
          packages=[]),
     dict(id="ac-service", category_slug="ac", name="AC service & gas refill",
@@ -112,7 +112,7 @@ def seed(conn: Connection) -> None:
             if slug not in have:
                 db.add(Category(slug=slug, label=label, icon=icon, tint=tint, sort=sort))
         have = set(db.scalars(select(Service.id)))
-        for s in SERVICES:
+        for place, s in enumerate(SERVICES):
             if s["id"] not in have:
-                db.add(Service(**s))
+                db.add(Service(**s, sort=place))
         db.commit()

@@ -10,6 +10,7 @@ class CategoryOut(BaseModel):
     icon: str
     tint: str
     image: str | None = None
+    hidden: bool
 
 
 class PackageOut(BaseModel):
@@ -35,3 +36,5 @@ class ServiceOut(BaseModel):
     popular: bool
     included: list[str]
     packages: list[PackageOut]
+    image: str | None = None
+    hidden: bool

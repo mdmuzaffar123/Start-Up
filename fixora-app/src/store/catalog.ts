@@ -5,7 +5,7 @@ import {
   packagesFor as seedPackages,
 } from '@/data/catalog';
 import type { Category, Service, Package } from '@/data/catalog';
-import { fetchCatalog } from '@/lib/api';
+import { fetchCatalog, type Catalog } from '@/lib/api';
 
 /**
  * Live catalog, backed by the API.
@@ -18,23 +18,33 @@ type CatalogState = {
   categories: Category[];
   services: Service[];
   packages: Record<string, Package[]>;
+  hidden: Catalog['hidden'];
   source: 'local' | 'api';
-  hydrate: () => Promise<void>;
+  /** Load the server's latest. `ifOlderThan` (ms) skips it when that was just done. */
+  hydrate: (ifOlderThan?: number) => Promise<void>;
+  /** Only what can be booked now. */
   serviceById: (id: string) => Service | undefined;
+  /** Also services no longer offered, for jobs booked before. */
+  anyServiceById: (id: string) => Service | undefined;
   packagesFor: (id: string) => Package[];
 };
+
+let loadedAt = 0;
 
 export const useCatalog = create<CatalogState>((set, get) => ({
   categories: seedCategories,
   services: seedServices,
   packages: seedPackages,
+  hidden: { categories: [], services: [] },
   source: 'local',
 
-  hydrate: async () => {
+  hydrate: async (ifOlderThan = 0) => {
+    if (Date.now() - loadedAt < ifOlderThan) return;
     try {
       const data = await fetchCatalog();
       if (data.categories.length && data.services.length) {
-        set({ categories: data.categories, services: data.services, packages: data.packages, source: 'api' });
+        set({ ...data, source: 'api' });
+        loadedAt = Date.now();
       }
     } catch (e) {
       // Stay on the bundled data — the app keeps working if the API is down.
@@ -43,6 +53,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   },
 
   serviceById: (id) => get().services.find((s) => s.id === id),
+  anyServiceById: (id) => get().serviceById(id) ?? get().hidden.services.find((s) => s.id === id),
 
   packagesFor: (id) => get().packages[id] ?? [],
 }));
