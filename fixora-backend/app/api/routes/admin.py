@@ -4,17 +4,19 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.core.config import settings
 from app.models.booking import Booking
 from app.models.message import Ticket
-from app.models.partner import Partner
+from app.models.partner import Helper, Partner, PartnerBank, Settlement
 from app.models.payment import Payment
 from app.models.user import User
-from app.schemas.admin import AdminBooking, AdminOut, AdminPartner, AdminRefund, AdminTicket, ReplyIn
+from app.schemas.admin import AdminBooking, AdminHelper, AdminOut, AdminPartner, AdminRefund, AdminTicket, PaidIn, ReplyIn
 from app.services.notify import notify
+from app.services.partners import owed_to_fixora
 from app.services.payments import send_refund
 
 
@@ -36,6 +38,15 @@ def admin_page():
     )
 
 
+def _partner(p: Partner, owed: dict[int, int], banks: dict[int, PartnerBank]) -> AdminPartner:
+    out = AdminPartner.model_validate(p)
+    out.owed = owed.get(p.user_id, 0)
+    if bank := banks.get(p.user_id):
+        account = f"{bank.account_name}, account {bank.account_number}, IFSC {bank.ifsc}" if bank.account_number else ""
+        out.pay_to = " · ".join(filter(None, [bank.upi and f"UPI {bank.upi}", account, bank.pan and f"PAN {bank.pan}"]))
+    return out
+
+
 @router.get("", response_model=AdminOut)
 def overview(db: Session = Depends(get_db)):
     def count(model, *where):
@@ -45,6 +56,9 @@ def overview(db: Session = Depends(get_db)):
         select(Ticket, User.phone, User.login_email, User.name).join(User, User.id == Ticket.user_id)
         .order_by(Ticket.status.desc(), Ticket.id.desc()).limit(100)
     )
+    owed = owed_to_fixora(db)
+    waiting_for_money = [who for who, amount in owed.items() if amount < 0]
+    banks = {b.partner_id: b for b in db.scalars(select(PartnerBank).where(PartnerBank.partner_id.in_(waiting_for_money)))}
     return AdminOut(
         customers=count(User),
         bookings_total=count(Booking),
@@ -52,7 +66,11 @@ def overview(db: Session = Depends(get_db)):
         revenue=db.scalar(
             select(func.coalesce(func.sum(Booking.total), 0)).where(Booking.status == "completed", Booking.payment_status != "due")
         ),
-        partners=[AdminPartner.model_validate(p) for p in db.scalars(select(Partner).order_by(Partner.consented_at.desc()).limit(200))],
+        partners=[_partner(p, owed, banks) for p in db.scalars(select(Partner).order_by(Partner.consented_at.desc()).limit(200))],
+        helpers=[
+            AdminHelper(id=h.id, name=h.name, phone=h.phone, works_with=name)
+            for h, name in db.execute(select(Helper, Partner.name).join(Partner).where(Helper.status == "pending").order_by(Helper.id))
+        ],
         bookings=[AdminBooking.model_validate(b) for b in db.scalars(select(Booking).order_by(Booking.id.desc()).limit(100))],
         tickets=[
             AdminTicket(id=t.id, topic=t.topic, message=t.message, booking_code=t.booking_code, status=t.status,
@@ -61,6 +79,21 @@ def overview(db: Session = Depends(get_db)):
         ],
         refunds=[AdminRefund.model_validate(p) for p in db.scalars(select(Payment).where(Payment.status == "refund_due"))],
     )
+
+
+@router.post("/partners/{user_id}/paid", status_code=status.HTTP_204_NO_CONTENT)
+def paid_partner(user_id: int, body: PaidIn, db: Session = Depends(get_db)):
+    """Record money sent to a worker. This doesn't send any."""
+    we_owe = -owed_to_fixora(db, user_id).get(user_id, 0)
+    if body.amount > we_owe:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"We only owe them ₹{max(0, we_owe):,}")
+    db.add(Settlement(partner_id=user_id, amount=-body.amount, note=body.reference))
+    notify(db, user_id, f"₹{body.amount:,} sent to you", f"Reference: {body.reference}", "/partner/earnings")
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "This reference is already recorded for them")
 
 
 @router.post("/partners/{user_id}/{decision}", response_model=AdminPartner)
@@ -77,6 +110,17 @@ def review_partner(user_id: int, decision: str, db: Session = Depends(get_db)):
             notify(db, user_id, "About your registration", "We couldn't approve your account. Contact support to find out more.", "/support")
         db.commit()
     return partner
+
+
+@router.post("/helpers/{helper_id}/{decision}", status_code=status.HTTP_204_NO_CONTENT)
+def review_helper(helper_id: int, decision: str, db: Session = Depends(get_db)):
+    helper = db.get(Helper, helper_id)
+    if not helper or decision not in ("approve", "reject"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    helper.status = "approved" if decision == "approve" else "rejected"
+    text = "They can now come to jobs with you." if decision == "approve" else "Please don't bring them to jobs. Contact support to find out more."
+    notify(db, helper.partner_id, f"{helper.name}: {'approved' if decision == 'approve' else 'not approved'}", text, "/partner/team")
+    db.commit()
 
 
 @router.post("/tickets/{ticket_id}/reply", status_code=status.HTTP_204_NO_CONTENT)

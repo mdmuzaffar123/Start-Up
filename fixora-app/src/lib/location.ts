@@ -5,12 +5,12 @@ export type Point = { lat: number; lng: number };
 /** Where this phone is. Asks for permission the first time. Throws an Error fit to show. */
 export async function currentPoint(): Promise<Point> {
   const { granted } = await Location.requestForegroundPermissionsAsync();
-  if (!granted) throw new Error('Allow location for this app in your phone settings, or type your address instead.');
+  if (!granted) throw new Error('Allow location for this app in your phone settings.');
   try {
     const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
     return { lat: coords.latitude, lng: coords.longitude };
   } catch {
-    throw new Error("Your phone couldn't find its location. Check that GPS is on, or type your address instead.");
+    throw new Error("Your phone couldn't find its location. Check that GPS is on.");
   }
 }
 

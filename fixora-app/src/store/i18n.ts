@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { device } from '@/lib/device';
+import { partnerHindi } from '@/data/partnerHindi';
 
 export type Lang = { code: string; name: string; native: string };
 
@@ -141,10 +143,24 @@ const pa: Dict = {
 
 const DICT: Record<string, Dict> = { en, hi, bn, mr, te, ta, gu, kn, pa };
 
-type LangState = { code: string; setLang: (code: string) => void };
+const KEY = 'fixora.lang';
+
+type LangState = {
+  code: string;
+  setLang: (code: string) => void;
+  /** Called once at launch: bring back the language chosen before. */
+  restore: () => Promise<void>;
+};
 export const useLang = create<LangState>((set) => ({
   code: 'en',
-  setLang: (code) => set({ code }),
+  setLang: (code) => {
+    set({ code });
+    device.set(KEY, code).catch(() => {}); // it still applies until the app closes
+  },
+  restore: async () => {
+    const code = await device.get(KEY).catch(() => null);
+    if (LANGUAGES.some((l) => l.code === code)) set({ code: code! });
+  },
 }));
 
 /** Translate a key for the active language, falling back to English. */
@@ -157,4 +173,18 @@ export function t(key: string): string {
 export function useT(): (key: string) => string {
   useLang((s) => s.code); // re-render on change
   return t;
+}
+
+/**
+ * The professional app's texts, written in English where they are used. Hindi comes from
+ * src/data/partnerHindi.ts; other languages show English for now. `{name}` is filled from `values`.
+ */
+export function p(english: string, values: Record<string, string | number> = {}): string {
+  const text = (useLang.getState().code === 'hi' && partnerHindi[english]) || english;
+  return text.replace(/\{(\w+)\}/g, (all, key) => String(values[key] ?? all));
+}
+
+export function useP() {
+  useLang((s) => s.code); // re-render on change
+  return p;
 }

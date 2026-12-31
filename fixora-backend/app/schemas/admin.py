@@ -2,7 +2,7 @@ from datetime import date as date_
 
 from pydantic import Field
 
-from app.schemas.booking import CamelModel
+from app.schemas.booking import CamelModel, _text
 
 
 class AdminPartner(CamelModel):
@@ -14,6 +14,20 @@ class AdminPartner(CamelModel):
     pincode: str
     aadhaar_last4: str
     status: str
+    owed: int = 0  # to Fixora; negative: we owe them
+    pay_to: str = ""  # only when we owe them
+
+
+class AdminHelper(CamelModel):
+    id: int
+    name: str
+    phone: str
+    works_with: str
+
+
+class PaidIn(CamelModel):
+    amount: int = Field(ge=1)
+    reference: _text(4, 50)
 
 
 class AdminBooking(CamelModel):
@@ -54,6 +68,7 @@ class AdminOut(CamelModel):
     completed: int
     revenue: int  # paid by customers for finished jobs, before paying workers
     partners: list[AdminPartner]
+    helpers: list[AdminHelper]  # waiting to be checked
     bookings: list[AdminBooking]
     tickets: list[AdminTicket]
     refunds: list[AdminRefund]

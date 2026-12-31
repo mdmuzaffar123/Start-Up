@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.address import Address
 from app.models.booking import CANCELLED, Booking
 from app.models.message import Notification, Ticket
-from app.models.partner import Partner
+from app.models.partner import Helper, Partner, PartnerBank, Settlement
 from app.models.payment import Payment, WalletEntry
 from app.models.user import OtpCode, User
 from app.services import wallet
@@ -17,6 +17,20 @@ from app.services import wallet
 def everything_about(db: Session, user: User) -> dict:
     def rows(model, *fields: str) -> list[dict]:
         return [{f: getattr(r, f) for f in fields} for r in db.scalars(select(model).where(model.user_id == user.id).order_by(model.id))]
+
+    def work() -> dict:
+        partner = db.get(Partner, user.id)
+        if not partner:
+            return {}
+
+        def own(model, *fields: str) -> list[dict]:
+            return [{f: getattr(r, f) for f in fields} for r in db.scalars(select(model).where(model.partner_id == user.id))]
+
+        return {"work_with_fixora": {f: getattr(partner, f) for f in ("name", "phone", "trades", "experience_years", "pincode", "aadhaar_last4", "status", "travel_km", "training_done", "consented_at")} | {
+            "bank": own(PartnerBank, "account_name", "account_number", "ifsc", "upi", "pan", "gstin"),
+            "helpers": own(Helper, "name", "phone", "status"),
+            "settlements": own(Settlement, "amount", "note", "created_at"),
+        }}
 
     return {
         "profile": {f: getattr(user, f) for f in ("name", "phone", "login_email", "email", "created_at", "wallet", "plus_until", "referral_code", "offers_off")},
@@ -30,7 +44,7 @@ def everything_about(db: Session, user: User) -> dict:
         "wallet_history": rows(WalletEntry, "amount", "label", "created_at"),
         "support_requests": rows(Ticket, "topic", "message", "reply", "created_at"),
         "notifications": rows(Notification, "title", "body", "created_at"),
-    }
+    } | work()
 
 
 def delete_account(db: Session, user: User) -> None:

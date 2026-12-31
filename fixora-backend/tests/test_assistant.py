@@ -192,7 +192,7 @@ class AssistantTest(ApiTest):
         app = pathlib.Path(__file__).resolve().parents[2] / "fixora-app" / "app"
         for href in set(re.findall(r'href=f?"(/[^"?{]*)', source)):
             path = app / href.strip("/")
-            found = path.with_suffix(".tsx").exists() or (path / "index.tsx").exists() or href == "/service/"
+            found = path.with_suffix(".tsx").exists() or (path / "index.tsx").exists() or (path / "(tabs)" / "index.tsx").exists() or href == "/service/"
             self.assertTrue(found, href)
 
 

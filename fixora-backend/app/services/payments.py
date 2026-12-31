@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.booking import CANCELLED, Booking
 from app.models.gift import GiftCard
+from app.models.partner import Settlement
 from app.models.payment import Payment
 from app.models.user import User
 from app.services import gifts, wallet
@@ -29,7 +30,7 @@ PLUS_PLANS = {"3m": (91, 179), "12m": (365, 499)}  # days, rupees
 LINK_MINUTES = 20  # Razorpay needs at least 15
 REUSE_MINUTES = 12
 
-LABELS = {"booking": "Booking", "tip": "Tip for", "topup": "Money added", "plus": "Fixora Plus", "gift": "Gift card"}
+LABELS = {"booking": "Booking", "tip": "Tip for", "topup": "Money added", "plus": "Fixora Plus", "gift": "Gift card", "settle": "Settling up"}
 
 
 def provider() -> str | None:
@@ -166,6 +167,11 @@ def _apply(db: Session, payment: Payment) -> bool:
 
     if payment.purpose == "gift":
         gifts.paid(db, payment)
+        return True
+
+    if payment.purpose == "settle":  # a professional paying Fixora's share of money they collected
+        db.add(Settlement(partner_id=payment.user_id, amount=payment.amount, note=f"Paid online {payment.id}"))
+        notify(db, payment.user_id, f"₹{payment.amount:,} received", "Thank you. Your balance is up to date.", "/partner/earnings")
         return True
 
     if payment.purpose == "plus":

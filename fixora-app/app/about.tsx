@@ -7,9 +7,7 @@ import { Menu } from '@/components/Menu';
 import { Skyline } from '@/components/home/Skyline';
 import { useT } from '@/store/i18n';
 import { notify } from '@/lib/dialog';
-import { VERSION } from '@/lib/version';
-
-const STORE = 'https://play.google.com/store/apps/details?id=com.fixora.app';
+import { STORE, VERSION } from '@/lib/version';
 
 export default function About() {
   const t = useT();

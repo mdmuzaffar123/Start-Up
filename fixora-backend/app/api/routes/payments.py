@@ -18,6 +18,7 @@ from app.models.payment import Payment
 from app.models.user import User
 from app.schemas.payment import PaymentIn, PaymentOut
 from app.services import gifts, payments, wallet
+from app.services.partners import owed_to_fixora
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -30,7 +31,7 @@ def _conflict(message: str) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, message)
 
 
-def _draft(body: PaymentIn, user: User, booking: Booking | None) -> Payment:
+def _draft(db: Session, body: PaymentIn, user: User, booking: Booking | None) -> Payment:
     """Check the request and work out the amount. Prices never come from the app."""
     if body.purpose == "plus":
         if not body.plan:
@@ -50,6 +51,12 @@ def _draft(body: PaymentIn, user: User, booking: Booking | None) -> Payment:
         if not body.amount or not gifts.MIN <= body.amount <= gifts.MAX:
             raise _bad(f"Gift cards can be ₹{gifts.MIN} to ₹{gifts.MAX:,}")
         return payments.new_payment(user, "gift", body.amount)
+    if body.purpose == "settle":
+        if body.method == "wallet":
+            raise _bad("Wallet money can't be used for this")
+        if (owed := owed_to_fixora(db, user.id).get(user.id, 0)) <= 0:
+            raise _conflict("You don't owe Fixora anything")
+        return payments.new_payment(user, "settle", owed)
     if not booking:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
     if body.purpose == "tip":
@@ -70,7 +77,7 @@ def create_payment(
     booking = None
     if body.booking_code:
         booking = db.scalars(select(Booking).where(Booking.code == body.booking_code, Booking.user_id == user.id)).first()
-    payment = _draft(body, user, booking)
+    payment = _draft(db, body, user, booking)
     code = booking.code if booking else None
     if body.method == "wallet":
         return payments.pay_from_wallet(db, payment, code)

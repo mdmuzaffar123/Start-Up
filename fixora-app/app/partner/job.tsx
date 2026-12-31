@@ -6,15 +6,16 @@ import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { useCatalog } from '@/store/catalog';
-import { usePartner } from '@/store/partner';
+import { useP } from '@/store/i18n';
+import { usePartner, when } from '@/store/partner';
 import { notify } from '@/lib/dialog';
-import { formatSlot } from '@/lib/slots';
 import { inr } from '@/lib/money';
 
 /** An open job, before accepting it. */
 export default function PartnerJob() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const serviceById = useCatalog((s) => s.serviceById);
+  const p = useP();
   const [busy, setBusy] = useState(false);
   // Keep showing the job we opened, even if a refresh drops it from the list.
   const [job] = useState(() => usePartner.getState().open.find((j) => j.code === code));
@@ -26,34 +27,34 @@ export default function PartnerJob() {
       await usePartner.getState().accept(job.code);
       router.replace({ pathname: '/partner/active', params: { code: job.code } });
     } catch (e) {
-      notify("Couldn't accept this job", (e as Error).message);
+      notify(p("Couldn't accept this job"), (e as Error).message);
       router.back();
     }
   };
 
   return (
     <Screen
-      header={<Header title="New job" />}
+      header={<Header title={p('New job')} />}
       footer={
         <Row style={{ gap: 10 }}>
-          <Button title="Not now" kind="secondary" style={{ width: 118 }} onPress={() => router.back()} />
-          <Button title={busy ? 'Accepting…' : `Accept · ${inr(job.payout)}`} kind="accent" disabled={busy} style={{ flex: 1, minHeight: 52 }} onPress={accept} />
+          <Button title={p('Not now')} kind="secondary" style={{ width: 118 }} onPress={() => router.back()} />
+          <Button title={busy ? p('Please wait…') : p('Accept this job')} kind="accent" disabled={busy} style={{ flex: 1, minHeight: 52 }} onPress={accept} />
         </Row>
       }
       contentStyle={{ padding: space.lg, gap: 12 }}
     >
       <Card raised style={{ alignItems: 'center' }}>
-        <Text variant="small" color={C.muted}>You earn</Text>
+        <Text variant="small" color={C.muted}>{p('You earn')}</Text>
         <Text variant="priceLg" style={{ marginTop: 3 }}>{inr(job.payout)}</Text>
-        <Text variant="bodyStrong" style={{ marginTop: 12 }}>{formatSlot(job)}</Text>
+        <Text variant="bodyStrong" style={{ marginTop: 12 }}>{when(job)}</Text>
       </Card>
 
       <Card raised>
         <Row style={{ gap: 11, alignItems: 'flex-start' }}>
           <Icon name="pin" size={17} color={C.muted} />
           <View style={{ flex: 1 }}>
-            <Text variant="smallStrong">{job.area}{job.distanceKm != null ? ` · about ${job.distanceKm} km away` : ''}</Text>
-            <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>You'll see the full address and phone number when you accept.</Text>
+            <Text variant="smallStrong">{job.area}{job.distanceKm != null ? ` · ${p('{km} km away', { km: job.distanceKm })}` : ''}</Text>
+            <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>{p("You'll see the full address and phone number when you accept.")}</Text>
           </View>
         </Row>
       </Card>

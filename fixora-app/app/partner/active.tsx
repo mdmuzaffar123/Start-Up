@@ -8,9 +8,9 @@ import { Icon } from '@/components/Icon';
 import { Field } from '@/components/Field';
 import { useCatalog } from '@/store/catalog';
 import { initialsOf } from '@/store/profile';
-import { isActiveJob, jobTitle, usePartner, usePartnerRefresh, useShareLocation, type MyJob } from '@/store/partner';
+import { useP } from '@/store/i18n';
+import { isActiveJob, jobTitle, usePartner, usePartnerRefresh, useShareLocation, when, type MyJob } from '@/store/partner';
 import { confirmAction, notify } from '@/lib/dialog';
-import { formatSlot } from '@/lib/slots';
 import { inr } from '@/lib/money';
 
 const TITLE: Record<MyJob['status'], string> = {
@@ -31,7 +31,26 @@ export default function PartnerActive() {
   return <ActiveJob job={job} />;
 }
 
+const STEPS = ['Go', 'Start', 'Finish'];
+const STEP_NOW: Partial<Record<MyJob['status'], number>> = { assigned: 0, on_the_way: 1, in_progress: 2 };
+
+/** The three things to do, in order, with the one to do now standing out. */
+function Steps({ now }: { now: number }) {
+  const p = useP();
+  return (
+    <Row style={{ gap: 8, marginTop: 16 }}>
+      {STEPS.map((s, i) => (
+        <View key={s} accessibilityState={{ selected: i === now }} style={{ flex: 1, gap: 6 }}>
+          <View style={{ height: 5, borderRadius: radius.pill, backgroundColor: i < now ? C.brandMint : i === now ? C.accent : C.dark3 }} />
+          <Text variant={i === now ? 'smallStrong' : 'small'} color={i === now ? C.surface : C.onDarkFaint}>{i + 1}. {p(s)}</Text>
+        </View>
+      ))}
+    </Row>
+  );
+}
+
 function ActiveJob({ job }: { job: MyJob }) {
+  const p = useP();
   const { release, setOff, start, complete, rateCustomer } = usePartner();
   const serviceById = useCatalog((s) => s.serviceById);
   const [busy, setBusy] = useState(false);
@@ -52,21 +71,21 @@ function ActiveJob({ job }: { job: MyJob }) {
   };
 
   const begin = async () => {
-    await run(() => start(job.code, startCode), "Couldn't start the job");
+    await run(() => start(job.code, startCode), p("Couldn't start the job"));
     setStartCode('');
   };
 
   const finish = (collected: boolean) =>
     confirmAction(
-      collected ? `Did the customer pay you ${inr(job.total)}?` : 'Close without payment?',
-      collected ? 'Only confirm once you have the money.' : `${inr(job.total)} will stay due and our team will follow up.`,
-      collected ? 'Yes, close the job' : 'Close the job',
-      () => run(() => complete(job.code, collected), "Couldn't close the job")
+      collected ? p('Did the customer pay you {amount}?', { amount: inr(job.total) }) : p('Close without payment?'),
+      collected ? p('Only confirm once you have the money.') : p('{amount} will stay due and our team will follow up.', { amount: inr(job.total) }),
+      collected ? p('Yes, close the job') : p('Close the job'),
+      () => run(() => complete(job.code, collected), p("Couldn't close the job"))
     );
 
   const finishPaid = () =>
-    confirmAction('Finish this job?', 'The customer has already paid Fixora. Do not take any more money.', 'Finish', () =>
-      run(() => complete(job.code, false), "Couldn't close the job")
+    confirmAction(p('Finish this job?'), p('The customer has already paid Fixora. Do not take any more money.'), p('Finish'), () =>
+      run(() => complete(job.code, false), p("Couldn't close the job"))
     );
 
   // The exact spot if we have it, otherwise a search for the address.
@@ -84,19 +103,20 @@ function ActiveJob({ job }: { job: MyJob }) {
             <Pressable accessibilityLabel="Go back" onPress={() => router.replace('/partner')} hitSlop={10} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginLeft: -8 }}>
               <Icon name="back" size={19} color={C.surface} />
             </Pressable>
-            <Text variant="h3" color={C.surface} style={{ flex: 1 }}>{TITLE[job.status]}</Text>
+            <Text variant="h3" color={C.surface} style={{ flex: 1 }}>{p(TITLE[job.status])}</Text>
             <View style={{ backgroundColor: C.accent, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 5 }}>
               <Text variant="caption" color={C.surface} style={{ fontFamily: 'Inter_700Bold' }}>{inr(job.payout)}</Text>
             </View>
           </Row>
+          {isActiveJob(job) && <Steps now={STEP_NOW[job.status]!} />}
           {isActiveJob(job) && (
-            <Row style={{ gap: 12, marginTop: 15 }}>
+            <Row style={{ gap: 12, marginTop: 16 }}>
               <Avatar initials={initialsOf(job.customerName ?? '')} size={42} bg={C.dark2} fg={C.surface} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong" color={C.surface}>{job.customerName}</Text>
                 <Text variant="caption" color={C.onDarkFaint} style={{ marginTop: 2 }}>{job.address}</Text>
               </View>
-              <Pressable accessibilityLabel="Call customer" onPress={() => Linking.openURL(`tel:${job.customerPhone}`)} style={{ width: 38, height: 38, borderRadius: radius.pill, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable accessibilityLabel={p('Call customer')} onPress={() => Linking.openURL(`tel:${job.customerPhone}`)} style={{ width: 46, height: 46, borderRadius: radius.pill, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="phone" size={17} color={C.surface} />
               </Pressable>
             </Row>
@@ -105,23 +125,23 @@ function ActiveJob({ job }: { job: MyJob }) {
       }
       footer={
         job.status === 'assigned' ? (
-          <Button title="Set off for this job" full disabled={busy} onPress={() => run(() => setOff(job.code), "Couldn't set off")} />
+          <Button title={p('I am on my way')} full disabled={busy} onPress={() => run(() => setOff(job.code), p("Couldn't set off"))} />
         ) : job.status === 'on_the_way' ? (
-          <Button title="Start work" full disabled={busy || startCode.length !== 4} onPress={begin} />
+          <Button title={p('Start work')} full disabled={busy || startCode.length !== 4} onPress={begin} />
         ) : job.status === 'in_progress' ? (
-          <Button title={alreadyPaid ? 'Finish job (already paid)' : `Collect ${inr(job.total)} and close`} full disabled={busy} onPress={() => (alreadyPaid ? finishPaid() : finish(true))} />
+          <Button title={alreadyPaid ? p('Finish job (already paid)') : p('Collect {amount} and close', { amount: inr(job.total) })} full disabled={busy} onPress={() => (alreadyPaid ? finishPaid() : finish(true))} />
         ) : (
-          <Button title="Back to jobs" full onPress={() => router.replace('/partner')} />
+          <Button title={p('Back to jobs')} full onPress={() => router.replace('/partner')} />
         )
       }
       contentStyle={{ padding: space.lg, gap: 12 }}
     >
       <Card raised>
         <Text variant="h3">{jobTitle(job.items)}</Text>
-        <Text variant="small" color={C.muted} style={{ marginTop: 4 }}>{formatSlot(job)} · {job.code}</Text>
+        <Text variant="small" color={C.muted} style={{ marginTop: 4 }}>{when(job)} · {job.code}</Text>
         {isActiveJob(job) && (
           <Button
-            title="Directions"
+            title={p('Show the way')}
             kind="secondary"
             full
             left={<Icon name="navigate" size={16} color={C.ink} />}
@@ -133,22 +153,22 @@ function ActiveJob({ job }: { job: MyJob }) {
 
       {job.status === 'on_the_way' && (
         <Text variant="small" color={C.muted}>
-          {locationProblem ? `The customer can't see you on the map: ${locationProblem}` : 'The customer can see you on the map while this screen is open.'}
+          {locationProblem ? `${p("The customer can't see you on the map:")} ${p(locationProblem)}` : p('The customer can see you on the map while this screen is open.')}
         </Text>
       )}
 
       {job.status === 'on_the_way' && (
         <Card raised>
-          <Field label="Start code from the customer" value={startCode} onChange={(t) => setStartCode(t.replace(/\D/g, '').slice(0, 4))} placeholder="4 digits" keyboardType="number-pad" last />
-          <Text variant="small" color={C.muted} style={{ marginTop: 11 }}>Ask for it when you arrive. It's on their tracking screen.</Text>
+          <Field label={p('Start code from the customer')} value={startCode} onChange={(t) => setStartCode(t.replace(/\D/g, '').slice(0, 4))} placeholder={p('4 digits')} keyboardType="number-pad" last />
+          <Text variant="small" color={C.muted} style={{ marginTop: 11 }}>{p("Ask for it when you arrive. It's on their phone, in the Fixora app.")}</Text>
         </Card>
       )}
 
       {job.status === 'in_progress' && tasks.length > 0 && (
         <Card raised>
           <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
-            <Text variant="h3">Work checklist</Text>
-            <Text variant="smallStrong" color={C.brandDark}>{done.length} of {tasks.length}</Text>
+            <Text variant="h3">{p('Work checklist')}</Text>
+            <Text variant="smallStrong" color={C.brandDark}>{done.length}/{tasks.length}</Text>
           </Row>
           {tasks.map((t) => {
             const on = done.includes(t);
@@ -166,11 +186,11 @@ function ActiveJob({ job }: { job: MyJob }) {
 
       {job.status === 'completed' && (
         <Card raised>
-          <Text variant="h3">{job.customerRating ? 'Your rating of the customer' : 'How was the customer?'}</Text>
-          <Text variant="small" color={C.muted} style={{ marginTop: 3, marginBottom: 12 }}>They see only their average, never who gave what.</Text>
+          <Text variant="h3">{job.customerRating ? p('Your rating of the customer') : p('How was the customer?')}</Text>
+          <Text variant="small" color={C.muted} style={{ marginTop: 3, marginBottom: 12 }}>{p('They see only their average, never who gave what.')}</Text>
           <Row style={{ gap: 6 }}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Rate customer ${n} of 5`} disabled={busy || !!job.customerRating} hitSlop={4} onPress={() => run(() => rateCustomer(job.code, n), "Couldn't save the rating")} style={{ padding: 4 }}>
+              <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Rate customer ${n} of 5`} disabled={busy || !!job.customerRating} hitSlop={4} onPress={() => run(() => rateCustomer(job.code, n), p("Couldn't save the rating"))} style={{ padding: 4 }}>
                 <Icon name="star" size={30} color={n <= (job.customerRating ?? 0) ? C.warn : C.borderStrong} filled />
               </Pressable>
             ))}
@@ -180,29 +200,29 @@ function ActiveJob({ job }: { job: MyJob }) {
 
       {job.status !== 'cancelled' && (
         <Card raised>
-          <Text variant="h3" style={{ marginBottom: 12 }}>Payment</Text>
+          <Text variant="h3" style={{ marginBottom: 12 }}>{p('Payment')}</Text>
           <Row style={{ justifyContent: 'space-between', marginBottom: 9 }}>
-            <Text variant="small" color={C.ink2}>Customer pays</Text>
-            <Text variant="small" color={C.ink2}>{inr(job.total)}{alreadyPaid ? ' · paid online' : job.status === 'completed' ? (job.paymentStatus === 'collected' ? ' · collected' : ' · still due') : ''}</Text>
+            <Text variant="small" color={C.ink2}>{p('Customer pays')}</Text>
+            <Text variant="small" color={C.ink2}>{inr(job.total)}{alreadyPaid ? ` · ${p('paid online')}` : job.status === 'completed' ? ` · ${job.paymentStatus === 'collected' ? p('collected') : p('still due')}` : ''}</Text>
           </Row>
           <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', borderTopWidth: 1, borderColor: C.border, borderStyle: 'dashed', paddingTop: 11 }}>
-            <Text variant="bodyStrong">You earn</Text>
-            <Text variant="price">{inr(job.payout)}{job.tip ? ` + ${inr(job.tip)} tip` : ''}</Text>
+            <Text variant="bodyStrong">{p('You earn')}</Text>
+            <Text variant="price">{inr(job.payout)}{job.tip ? ` + ${p('{amount} tip', { amount: inr(job.tip) })}` : ''}</Text>
           </Row>
         </Card>
       )}
 
       {job.status === 'assigned' && (
         <LinkButton
-          title="Give up this job"
+          title={p("I can't do this job")}
           onPress={() =>
-            confirmAction('Give up this job?', 'It goes back to other professionals.', 'Give it up', () =>
-              run(() => release(job.code), "Couldn't give up the job")
+            confirmAction(p('Give this job back?'), p('It goes back to other professionals.'), p('Give it back'), () =>
+              run(() => release(job.code), p("Couldn't give the job back"))
             )
           }
         />
       )}
-      {job.status === 'in_progress' && !alreadyPaid && <LinkButton title="Customer didn't pay" onPress={() => finish(false)} />}
+      {job.status === 'in_progress' && !alreadyPaid && <LinkButton title={p("Customer didn't pay")} onPress={() => finish(false)} />}
     </Screen>
   );
 }

@@ -6,7 +6,7 @@ from app.schemas.booking import CamelModel, UtcTime
 
 
 class PaymentIn(CamelModel):
-    purpose: Literal["booking", "tip", "topup", "plus", "gift"]
+    purpose: Literal["booking", "tip", "topup", "plus", "gift", "settle"]
     method: Literal["online", "wallet"] = "online"
     booking_code: str | None = None  # for booking and tip
     amount: int | None = Field(default=None, ge=10, le=10_000)  # for tip, topup and gift; otherwise we decide

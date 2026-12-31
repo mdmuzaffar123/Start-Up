@@ -9,7 +9,7 @@ export type IconName =
   | 'broom' | 'wrench' | 'bolt' | 'ac' | 'hammer' | 'roller' | 'bug' | 'scissors'
   | 'truck' | 'tap' | 'sofa'
   | 'sparkle' | 'download' | 'copy' | 'edit' | 'rupee' | 'bank' | 'headset'
-  | 'bookmark' | 'globe' | 'doc' | 'lock' | 'mail' | 'gear';
+  | 'bookmark' | 'globe' | 'doc' | 'lock' | 'mail' | 'gear' | 'team' | 'briefcase' | 'book' | 'logout';
 
 type Props = {
   name: IconName;
@@ -246,6 +246,20 @@ export function Icon({
           <Path d="M14 3v4h4M9 12h6M9 16h6" {...s} />
         </>
       )}
+      {name === 'team' && (
+        <>
+          <Circle cx="9" cy="8.5" r="3" {...s} />
+          <Path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.8a3 3 0 0 1 0 5.4M17.5 14a5.5 5.5 0 0 1 3 5" {...s} />
+        </>
+      )}
+      {name === 'briefcase' && (
+        <>
+          <Rect x="4" y="8" width="16" height="11" rx="2" {...s} />
+          <Path d="M9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16" {...s} />
+        </>
+      )}
+      {name === 'book' && <Path d="M12 7c-2-1.5-4.5-2-8-2v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V5c-3.5 0-6 .5-8 2Zm0 0v13" {...s} />}
+      {name === 'logout' && <Path d="M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12h-9" {...s} />}
       {name === 'gear' && (
         <>
           <Path d="M4 7h9m5 0h2M4 17h2m5 0h9" {...s} />

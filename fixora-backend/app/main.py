@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import engine
 from app.db.migrate import prepare_database
-from app.api.routes import account, addresses, admin, assistant, auth, bookings, catalog, health, partner, payments
+from app.api.routes import account, addresses, admin, assistant, auth, bookings, catalog, health, partner, partner_profile, payments
 
 
 @asynccontextmanager
@@ -37,6 +37,7 @@ app.include_router(catalog.router)
 app.include_router(bookings.router)
 app.include_router(addresses.router)
 app.include_router(partner.router)
+app.include_router(partner_profile.router)
 app.include_router(payments.router)
 app.include_router(account.router)
 app.include_router(assistant.router)

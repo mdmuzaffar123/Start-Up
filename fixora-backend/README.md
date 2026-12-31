@@ -67,8 +67,13 @@ The first run creates the SQLite database `fixora.db` and seeds the catalog.
 | POST | `/partner/jobs/{code}/rate-customer` | After the job, give the customer 1–5 stars |
 | POST | `/partner/location` | Share my position (used for distance, and shown to a customer while I'm on the way) |
 | GET | `/partner/earnings` | Earnings, and what is owed to Fixora |
+| PATCH | `/partner/me` | Change my experience, pincode, or how far I travel for a job |
+| POST | `/partner/bank` | Save my bank account or UPI ID, PAN and GST (only the last digits are ever sent back) |
+| POST | `/partner/training` | Mark a lesson as done |
+| POST | `/partner/helpers` | Add someone I bring along; our team checks them |
+| DELETE | `/partner/helpers/{id}` | Remove them |
 | POST | `/partner/dev-approve` | `ENV=dev` only: approve my own registration |
-| POST | `/payments` | Pay for a booking, tip, wallet top-up, gift card or Plus, online or from the wallet |
+| POST | `/payments` | Pay for a booking, tip, wallet top-up, gift card or Plus, online or from the wallet. Professionals pay Fixora's share with `settle` |
 | POST | `/payments/{ref}/check` | Ask Razorpay whether a payment went through |
 | POST | `/payments/razorpay-webhook` | Razorpay tells us about a payment |
 | GET | `/account` | Wallet, Plus membership, referral code, unread count, my rating |
@@ -169,7 +174,10 @@ offers to send anything else to the support team.
 
 ## Admin page
 Set `ADMIN_PHONES` to your number, like `+919876543210`, restart, and open `/admin` on the server. Log in with that
-number to approve workers, answer support requests, see bookings and retry failed refunds.
+number to approve workers and their helpers, answer support requests, see bookings and retry failed refunds.
+
+**Paying workers:** when customers pay online, the page lists what each worker is owed and where to send it. Send it from
+your bank or UPI app, then enter the reference and press "I have sent it". Fixora doesn't send the money itself.
 
 ### From the command line
 ```bash
@@ -193,7 +201,7 @@ app/
   schemas/             Pydantic request/response shapes
   api/
     deps.py            get_db, get_current_user
-    routes/            health, auth, catalog, bookings, addresses, partner, payments, account, assistant, admin
+    routes/            health, auth, catalog, bookings, addresses, partner, partner_profile, payments, account, assistant, admin
   services/            pricing and bookable slots (both mirrored in the app), job status changes,
                        payments, wallet, login (SMS, WhatsApp, email, Google), the assistant, distances, notifications
   admin.py             approve or reject workers from the command line

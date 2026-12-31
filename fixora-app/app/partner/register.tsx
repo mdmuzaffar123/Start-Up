@@ -10,7 +10,9 @@ import { Checkbox } from '@/components/Checkbox';
 import { useCatalog } from '@/store/catalog';
 import { isLoggedIn } from '@/store/auth';
 import { useProfile } from '@/store/profile';
+import { useP } from '@/store/i18n';
 import { usePartner } from '@/store/partner';
+import { LangSwitch } from '@/components/Partner';
 import { notify } from '@/lib/dialog';
 
 /**
@@ -19,6 +21,7 @@ import { notify } from '@/lib/dialog';
  * Only the last 4 Aadhaar digits are asked for: the law restricts storing the rest.
  */
 export default function Register() {
+  const p = useP();
   const categories = useCatalog((s) => s.categories);
   const profile = useProfile();
   const [name, setName] = useState(profile.name);
@@ -57,7 +60,7 @@ export default function Register() {
       });
       router.replace('/partner');
     } catch (e) {
-      notify("Couldn't register", (e as Error).message);
+      notify(p("Couldn't register"), (e as Error).message);
       setBusy(false);
     }
   };
@@ -65,9 +68,9 @@ export default function Register() {
   return (
     <Screen
       edges={['top']}
-      header={<Header title="Register as a professional" step="Last step" onBack={() => router.replace('/(tabs)')} />}
+      header={<Header title={p('Register')} right={<LangSwitch />} onBack={() => router.replace('/(tabs)')} />}
       footer={
-        <Button title={busy ? 'Sending…' : 'Register'} full disabled={!canSubmit || busy} onPress={submit} />
+        <Button title={busy ? p('Sending…') : p('Register')} full disabled={!canSubmit || busy} onPress={submit} />
       }
     >
       <View style={{ backgroundColor: C.brandDark, paddingHorizontal: space.screen, paddingVertical: 18, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -75,34 +78,34 @@ export default function Register() {
           <Icon name="shield" size={20} color={C.surface} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" color={C.surface}>You aren't registered yet</Text>
+          <Text variant="bodyStrong" color={C.surface}>{p("You aren't registered yet")}</Text>
           <Text variant="caption" color={C.brandMint} style={{ marginTop: 2 }}>
-            Fill this in once. We check every professional, to keep customers and workers safe.
+            {p('Fill this in once. We check every professional, to keep customers and workers safe.')}
           </Text>
         </View>
       </View>
 
       <Card raised style={{ margin: space.lg, marginBottom: 12 }}>
-        <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>Your details</Text>
-        <Field label="Full name (as on ID)" value={name} onChange={setName} placeholder="Rohit Kumar" />
+        <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>{p('Your details')}</Text>
+        <Field label={p('Full name (as on ID)')} value={name} onChange={setName} placeholder="Rohit Kumar" />
         {profile.phone ? (
-          <Field label="Mobile number" value={profile.phone} onChange={() => {}} editable={false} />
+          <Field label={p('Mobile number')} value={profile.phone} onChange={() => {}} editable={false} />
         ) : (
-          <Button title="Add your mobile number" kind="secondary" full style={{ marginBottom: 16 }} onPress={() => router.push({ pathname: '/login', params: { link: 'phone' } })} />
+          <Button title={p('Add your mobile number')} kind="secondary" full style={{ marginBottom: 16 }} onPress={() => router.push({ pathname: '/login', params: { link: 'phone' } })} />
         )}
-        <Field label="Years of experience" value={exp} onChange={(t) => setExp(t.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="6" keyboardType="number-pad" last />
+        <Field label={p('Years of experience')} value={exp} onChange={(t) => setExp(t.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="6" keyboardType="number-pad" last />
       </Card>
 
       <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
-        <Text variant="overline" color={C.muted} style={{ marginBottom: 6 }}>What work do you do?</Text>
-        <Text variant="caption" color={C.faint} style={{ marginBottom: 12 }}>Pick one or more. You only get jobs you are approved for.</Text>
+        <Text variant="overline" color={C.muted} style={{ marginBottom: 6 }}>{p('What work do you do?')}</Text>
+        <Text variant="caption" color={C.faint} style={{ marginBottom: 12 }}>{p('Pick one or more. You only get jobs you are approved for.')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {categories.map((c) => {
             const on = trades.includes(c.slug);
             return (
               <Pressable key={c.slug} onPress={() => toggleTrade(c.slug)} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1.5, borderColor: on ? C.brand : C.borderStrong, backgroundColor: on ? C.brandSoft : C.surface, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8 }}>
                 <Icon name={c.icon} size={15} color={on ? C.brand : C.muted} strokeWidth={1.7} />
-                <Text variant="small" color={on ? C.brandDark : C.ink2} style={{ fontFamily: 'Inter_500Medium' }}>{c.label}</Text>
+                <Text variant="small" color={on ? C.brandDark : C.ink2} style={{ fontFamily: 'Inter_500Medium' }}>{p(c.label)}</Text>
               </Pressable>
             );
           })}
@@ -110,30 +113,30 @@ export default function Register() {
       </Card>
 
       <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
-        <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>Work area & identity</Text>
-        <Field label="Primary work pincode" value={pincode} onChange={(t) => setPincode(t.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="201309" keyboardType="number-pad" />
-        <Field label="Last 4 digits of your Aadhaar" value={aadhaar} onChange={(t) => setAadhaar(t.replace(/\D/g, '').slice(0, 4))} placeholder="9012" keyboardType="number-pad" last />
+        <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>{p('Work area and identity')}</Text>
+        <Field label={p('Your work pincode')} value={pincode} onChange={(t) => setPincode(t.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="201309" keyboardType="number-pad" />
+        <Field label={p('Last 4 digits of your Aadhaar')} value={aadhaar} onChange={(t) => setAadhaar(t.replace(/\D/g, '').slice(0, 4))} placeholder="9012" keyboardType="number-pad" last />
         <Text variant="caption" color={C.faint} style={{ marginTop: 11 }}>
-          We'll call you to check your ID and photo. Never send your full Aadhaar number or an OTP to anyone.
+          {p("We'll call you to check your ID and photo. Never send your full Aadhaar number or an OTP to anyone.")}
         </Text>
       </Card>
 
       <Card raised style={{ marginHorizontal: space.lg, marginBottom: 8 }}>
-        <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>Your agreement</Text>
-        <Checkbox checked={policeConsent} onToggle={() => setPoliceConsent((v) => !v)} label="Agree to a background check">
-          I agree to a police and background check before my first job.
+        <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>{p('Your agreement')}</Text>
+        <Checkbox checked={policeConsent} onToggle={() => setPoliceConsent((v) => !v)} label={p('Agree to a background check')}>
+          {p('I agree to a police and background check before my first job.')}
         </Checkbox>
         <View style={{ height: 14 }} />
-        <Checkbox checked={terms} onToggle={() => setTerms((v) => !v)} label="Agree to the terms and conditions">
-          I have read and agree to the{' '}
-          <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push({ pathname: '/terms', params: { for: 'professionals' } })}>Terms and Conditions for professionals</Text>
-          {' '}and the{' '}
-          <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
+        <Checkbox checked={terms} onToggle={() => setTerms((v) => !v)} label={p('Agree to the terms and conditions')}>
+          {p('I have read and agree to:')}{' '}
+          <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push({ pathname: '/terms', params: { for: 'professionals' } })}>{p('Terms and Conditions for professionals')}</Text>
+          {', '}
+          <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push('/privacy')}>{p('Privacy policy')}</Text>
         </Checkbox>
       </Card>
 
       <Text variant="caption" color={C.faint} style={{ paddingHorizontal: space.xxl, textAlign: 'center' }}>
-        You'll see jobs in this app once you're approved.
+        {p("You'll see jobs in this app once you're approved.")}
       </Text>
     </Screen>
   );
