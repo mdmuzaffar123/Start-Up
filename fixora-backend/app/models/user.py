@@ -40,5 +40,6 @@ class OtpCode(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     by_sms: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # Twilio knows the code, we don't
+    by_whatsapp: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     tries: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, server_default=text("'2000-01-01 00:00:00'"))

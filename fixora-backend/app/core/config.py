@@ -23,7 +23,12 @@ class Settings(BaseSettings):
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_VERIFY_SID: str = ""
-    SMS_DAILY_LIMIT: int = 100  # for the whole app, so a flood can't run up a bill
+    SMS_DAILY_LIMIT: int = 100  # SMS and WhatsApp codes for the whole app, so a flood can't run up a bill
+
+    # WhatsApp login codes (Meta Cloud API). Used before SMS. Leave both empty to go without.
+    WHATSAPP_TOKEN: str = ""
+    WHATSAPP_PHONE_ID: str = ""  # Meta's "Phone number ID", not the phone number
+    WHATSAPP_TEMPLATE: str = "fixora_login_code"
 
     # Accounts for showing the app to others: these numbers get no SMS and log in with DEMO_CODE.
     DEMO_PHONES: str = ""  # comma-separated, like +916000000001
@@ -64,10 +69,13 @@ class Settings(BaseSettings):
     def _refuse_half_set(self):
         for name, values in {
             "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SID": (self.TWILIO_ACCOUNT_SID, self.TWILIO_AUTH_TOKEN, self.TWILIO_VERIFY_SID),
+            "WHATSAPP_TOKEN and WHATSAPP_PHONE_ID": (self.WHATSAPP_TOKEN, self.WHATSAPP_PHONE_ID),
             "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET": (self.RAZORPAY_KEY_ID, self.RAZORPAY_KEY_SECRET),
         }.items():
             if any(values) and not all(values):
                 raise ValueError(f"Set {name} together, or leave them all empty")
+        if self.WHATSAPP_PHONE_ID and not re.fullmatch(r"\d+", self.WHATSAPP_PHONE_ID):
+            raise ValueError("WHATSAPP_PHONE_ID is only digits: copy the Phone number ID from Meta's API Setup page")
         if self.demo_phones and not re.fullmatch(r"\d{6}", self.DEMO_CODE):
             raise ValueError("DEMO_PHONES needs DEMO_CODE set to 6 digits")
         if self.demo_phones & self.admin_phones:
