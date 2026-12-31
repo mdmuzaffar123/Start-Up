@@ -17,7 +17,7 @@ from app.schemas.partner import (
     RateCustomerIn, StartIn,
 )
 from app.services.geo import distance_km
-from app.services.jobs import change, stamp, unassigned
+from app.services.jobs import ACTIVE, busy_at, change, stamp, unassigned
 from app.services.notify import notify
 from app.services.partners import owed_to_fixora, profile
 from app.services.slots import IST, starts_at
@@ -25,7 +25,6 @@ from app.services.wallet import ONLINE_CASHBACK, credit, reward_referral
 
 router = APIRouter(prefix="/partner", tags=["partner"])
 
-ACTIVE = {"assigned", "on_the_way", "in_progress"}
 MAX_CODE_TRIES = 5
 CODE_LOCK_MINUTES = 10
 MAX_JOB_KM = 25  # jobs further away than this aren't offered
@@ -164,13 +163,7 @@ def accept(code: str, partner: Partner = Depends(get_approved_partner), db: Sess
     taken = "Someone else has taken this job, or it was cancelled"
     if not job:
         raise _fail(409, taken)
-    clash = select(Booking.id).where(
-        Booking.partner_id == partner.user_id,
-        Booking.date == job.date,
-        Booking.time == job.time,
-        Booking.status.in_(ACTIVE),
-    )
-    if db.scalars(clash).first():
+    if partner.user_id in busy_at(db, job.date, job.time):
         raise _fail(409, "You already have a job at that time")
     change(
         db, job, {"confirmed"}, taken,
@@ -247,7 +240,7 @@ def complete(body: CompleteIn, job: Booking = Depends(get_my_job), db: Session =
     change(
         db, job, {"in_progress"}, "Start this job before completing it",
         Booking.partner_id == job.partner_id,
-        also=also, status="completed", history=stamp(job.history, "completed"),
+        also=also, status="completed", history=stamp(job.history, "completed"), completed_at=datetime.now(timezone.utc).replace(tzinfo=None),
     )
     return _my_job_out(job)
 

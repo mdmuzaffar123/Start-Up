@@ -87,7 +87,9 @@ The first run creates the SQLite database `fixora.db` and seeds the catalog.
 | POST | `/notifications/read` | Mark them read |
 | GET, POST | `/support` | My support requests; send one |
 | POST | `/assistant` | Ask the assistant; works logged out too |
-| GET | `/admin` | Admin page (see below) |
+| POST | `/visits` | Count that the app was opened today; works logged out too |
+| | `/admin/api/…` | For the [admin website](../fixora-admin/README.md): numbers in `ADMIN_PHONES` only |
+| GET | `/admin` | The older, simple admin page |
 
 Everything except health, catalog, logging in, the assistant and the webhook needs `Authorization: Bearer <token>`.
 
@@ -172,12 +174,16 @@ Set rules in `app/services/assistant.py`, not a paid AI service. It understands 
 Hinglish, answers from the person's live bookings and payments, and can move or cancel a booking after asking. It
 offers to send anything else to the support team.
 
-## Admin page
-Set `ADMIN_PHONES` to your number, like `+919876543210`, restart, and open `/admin` on the server. Log in with that
-number to approve workers and their helpers, answer support requests, see bookings and retry failed refunds.
+## Admin website
+[`fixora-admin`](../fixora-admin/README.md) shows income, bookings, customers and workers, and is where you approve workers,
+answer support requests and record payments. Set `ADMIN_PHONES` to your number, like `+919876543210`, and restart to use it.
+Each change is saved in `admin_log` with who made it and when. The older, simple page at `/admin` still works too.
 
-**Paying workers:** when customers pay online, the page lists what each worker is owed and where to send it. Send it from
-your bank or UPI app, then enter the reference and press "I have sent it". Fixora doesn't send the money itself.
+`python -m app.demo` runs a separate practice server on port 8020 with a year of made-up data, in `demo.db`. It never opens your
+own database. `npm run demo` in `fixora-admin` starts it for you.
+
+**Paying workers:** when customers pay online, the website lists what each worker is owed and where to send it. Send it from
+your bank or UPI app, then enter the reference and save it. Fixora doesn't send the money itself.
 
 ### From the command line
 ```bash
@@ -201,10 +207,13 @@ app/
   schemas/             Pydantic request/response shapes
   api/
     deps.py            get_db, get_current_user
-    routes/            health, auth, catalog, bookings, addresses, partner, partner_profile, payments, account, assistant, admin
+    routes/            health, auth, catalog, bookings, addresses, partner, partner_profile, payments, account, assistant, visits,
+                       admin and crm (both for the admin website)
   services/            pricing and bookable slots (both mirrored in the app), job status changes,
-                       payments, wallet, login (SMS, WhatsApp, email, Google), the assistant, distances, notifications
+                       payments, wallet, login (SMS, WhatsApp, email, Google), the assistant, distances, notifications,
+                       the dashboard's numbers, the log of admin changes
   admin.py             approve or reject workers from the command line
+  demo.py              the practice server with made-up data
   db/                  run migrations, seed the catalog (matches the app's mock data)
 migrations/            database changes, in order
 ```
@@ -242,7 +251,7 @@ After that, every push to `main` that changes this folder goes live.
 Change `plan:` in `render.yaml` to switch. Prices are from Render's site in December 2026.
 
 ### Approving workers on the live server
-Use the [admin page](#admin-page). It needs WhatsApp or SMS login to be connected, because an admin number can't be a demo number.
+Use the [admin website](#admin-website). It needs WhatsApp or SMS login to be connected, because an admin number can't be a demo number.
 Without them, run the `app.admin` commands from your computer:
 
 1. In the dashboard, open the database's network settings and allow your current IP address only.

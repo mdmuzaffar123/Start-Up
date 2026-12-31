@@ -9,6 +9,9 @@ from app.core.security import decode_token
 from app.models.user import User
 
 
+BLOCKED = "This account is blocked. Please contact Fixora."
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -36,6 +39,8 @@ def get_current_user(
     user = db.get(User, int(sub))
     if not user or user.deleted_at:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
+    if user.blocked_at:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, BLOCKED)
     return user
 
 

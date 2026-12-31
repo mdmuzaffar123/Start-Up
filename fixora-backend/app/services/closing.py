@@ -6,6 +6,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.address import Address
+from app.models.admin import Visit
 from app.models.booking import CANCELLED, Booking
 from app.models.message import Notification, Ticket
 from app.models.partner import Helper, Partner, PartnerBank, Settlement
@@ -44,6 +45,7 @@ def everything_about(db: Session, user: User) -> dict:
         "wallet_history": rows(WalletEntry, "amount", "label", "created_at"),
         "support_requests": rows(Ticket, "topic", "message", "reply", "created_at"),
         "notifications": rows(Notification, "title", "body", "created_at"),
+        "days_app_was_opened": db.scalars(select(Visit.day).where(Visit.user_id == user.id).distinct().order_by(Visit.day)).all(),
     } | work()
 
 
@@ -63,6 +65,7 @@ def delete_account(db: Session, user: User) -> None:
         db.execute(delete(model).where(model.user_id == user.id))
     db.execute(delete(OtpCode).where(OtpCode.sent_to.in_([c for c in (user.phone, user.login_email) if c])))
     db.execute(update(Booking).where(Booking.user_id == user.id).values(contact_name="Deleted", phone="", address="", lat=None, lng=None, review=""))
+    db.execute(update(Visit).where(Visit.user_id == user.id).values(user_id=None))
     user.phone = user.login_email = user.referral_code = user.plus_until = None
     user.name = user.email = ""
     user.deleted_at = datetime.now(timezone.utc)

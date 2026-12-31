@@ -5,13 +5,21 @@ is a single UPDATE that only applies if the booking is still in the state we
 think it is. Reading, checking, then writing would let two workers take one job.
 """
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models.booking import Booking
+
+
+ACTIVE = {"assigned", "on_the_way", "in_progress"}
+
+
+def busy_at(db: Session, day: date, time: str) -> set[int]:
+    """Workers who already have a job then."""
+    return set(db.scalars(select(Booking.partner_id).where(Booking.date == day, Booking.time == time, Booking.status.in_(ACTIVE), Booking.partner_id.is_not(None))))
 
 
 def stamp(history: dict | None, new: str) -> dict:

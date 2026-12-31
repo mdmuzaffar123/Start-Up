@@ -1,4 +1,4 @@
-"""Review workers from the command line, until there is an admin panel.
+"""Review workers from the command line, when the admin website can't be used.
 
     python -m app.admin list
     python -m app.admin approve +919876543210
@@ -9,11 +9,13 @@ Only approve someone after checking their ID in person or on a call.
 """
 import sys
 
+from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.core.database import SessionLocal
 from app.db import tables  # noqa: F401  (registers them)
 from app.models.partner import Partner
+from app.services.bookings import free_worker
 
 
 def main(args: list[str]) -> int:
@@ -27,6 +29,12 @@ def main(args: list[str]) -> int:
             if not partner:
                 print(f"No worker registered with {args[1]}")
                 return 1
+            if args[0] == "reject":
+                try:
+                    free_worker(db, partner.user_id)
+                except HTTPException as e:
+                    print(e.detail)
+                    return 1
             partner.status = "approved" if args[0] == "approve" else "rejected"
             db.commit()
             print(f"{partner.name} is now {partner.status}")

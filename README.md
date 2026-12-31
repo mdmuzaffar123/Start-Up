@@ -5,7 +5,8 @@ An India-first home-services marketplace: book cleaning, plumbing, AC repair, sa
 | Folder | What it is | Docs |
 | --- | --- | --- |
 | [`fixora-app/`](fixora-app/) | Customer + partner mobile app (Expo, React Native, TypeScript) | [App README](fixora-app/README.md) |
-| [`fixora-backend/`](fixora-backend/) | API: login, catalog, bookings, payments, wallet, tracking, the assistant, the partner app and an admin page (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
+| [`fixora-backend/`](fixora-backend/) | API: login, catalog, bookings, payments, wallet, tracking, the assistant, the partner app and sample data (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
+| [`fixora-admin/`](fixora-admin/) | Admin website: income, bookings, customers, workers and support (React, TypeScript) | [Admin README](fixora-admin/README.md) |
 
 ## Run both locally
 
@@ -40,6 +41,17 @@ npm start
 Scan the QR code with Expo Go. Keep the phone and computer on the same Wi-Fi: the app
 finds the backend on port 8000 of the computer running Expo. To use a different server,
 set `EXPO_PUBLIC_API_URL` before `npm start`.
+
+**3. Admin website** (optional)
+
+```bash
+cd fixora-admin
+npm install
+npm run demo
+```
+
+This opens it with a year of made-up data. To see your own data, follow the
+[Admin README](fixora-admin/README.md).
 
 Everything works with no accounts or keys: the OTP screen shows the code for you, and online
 payments use a pretend page. To connect WhatsApp, SMS, email, Google and Razorpay's test mode, see

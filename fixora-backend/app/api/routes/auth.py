@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db, public_url
+from app.api.deps import BLOCKED, get_current_user, get_db, public_url
 from app.api.pages import back_to_app, page
 from app.core.config import settings
 from app.core.security import create_access_token
@@ -32,6 +32,8 @@ def _log_in(db: Session, column, value: str, **new) -> TokenOut:
         except IntegrityError:  # logged in on two phones at once
             db.rollback()
             user = db.scalars(find).one()
+    if user.blocked_at:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, BLOCKED)
     return TokenOut(access_token=create_access_token(str(user.id)), user=UserOut.model_validate(user))
 
 

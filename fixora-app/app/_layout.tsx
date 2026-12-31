@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Stack, router, usePathname } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { SplashScreen } from '@/components/SplashScreen';
 import { useCatalog } from '@/store/catalog';
 import { useAuth } from '@/store/auth';
@@ -24,6 +24,7 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { color as C } from '@/theme/tokens';
+import { countVisit } from '@/lib/visit';
 import * as WebBrowser from 'expo-web-browser';
 import { Arrival } from '@/components/Arrival';
 import { FloatingBars } from '@/components/FloatingBars';
@@ -49,8 +50,16 @@ export default function RootLayout() {
     const id = setTimeout(() => setMinPlayed(true), 2800);
     // Pull the live catalog from the backend while the splash plays.
     useCatalog.getState().hydrate();
-    Promise.all([useAuth.getState().restore(), useLang.getState().restore()]).finally(() => setSessionReady(true));
-    return () => clearTimeout(id);
+    Promise.all([useAuth.getState().restore(), useLang.getState().restore()]).finally(() => {
+      setSessionReady(true);
+      countVisit();
+    });
+    // Phones keep the app in memory for days, so coming back to it counts too.
+    const back = AppState.addEventListener('change', (s) => s === 'active' && countVisit());
+    return () => {
+      clearTimeout(id);
+      back.remove();
+    };
   }, []);
 
   const ready = loaded && minPlayed && sessionReady;

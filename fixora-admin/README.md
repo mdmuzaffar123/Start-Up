@@ -1,0 +1,54 @@
+# Fixora Admin
+
+The website for running Fixora: income, bookings, customers, workers and support.
+It uses the same backend and database as the app.
+
+First set up the backend ([Backend README](../fixora-backend/README.md)), then run `npm install` here once.
+
+## Look around with sample data
+
+```bash
+npm run demo
+```
+
+This makes a separate database with a year of made-up customers and bookings, and opens the website.
+Press **Send code**, then **Log in**. Nothing you do there touches your own data, and it starts fresh each time.
+
+## Use your own data
+
+1. In `fixora-backend/.env`, add your number: `ADMIN_PHONES=+919876543210`. Separate several with commas.
+2. Start the backend, or restart it if it was running:
+   `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`
+3. Here, run `npm run dev` and log in with that number.
+
+Only numbers in `ADMIN_PHONES` get in. The server checks this on every request.
+
+## What the numbers mean
+
+| Number | Meaning |
+| --- | --- |
+| Customers paid | The full bill of finished jobs, with GST. A job counts on the day it was finished, in Indian time. |
+| Workers get | Their share of those bills. Tips are extra and all theirs. |
+| GST | Collected for the government. |
+| **Fixora's income** | What is left. It doesn't include Plus memberships, or wallet cashback and referral rewards: those are shown beside it. |
+| Opened the app | Phones that opened the app. Counting starts from the day this version is running. |
+
+Changes compare with the same number of days just before. For today, that is yesterday up to the same time.
+
+## Put it online
+
+[`render.yaml`](../render.yaml) includes this website. Render asks for two addresses:
+
+- `VITE_API_URL` on **fixora-admin**: the address of the API, like `https://fixora-api.onrender.com`
+- `CORS_ORIGINS` on **fixora-api**: the address of this website, like `https://fixora-admin.onrender.com`
+
+Logging in on the live server needs WhatsApp or SMS to be connected
+([Free accounts](../fixora-backend/README.md#free-accounts)): it never shows codes on the screen.
+
+If you add or change `VITE_API_URL` later, deploy fixora-admin again: it is read when the site is built.
+
+## For developers
+
+- `npm run check` checks the types; `npm run build` makes the files for a server in `dist/`.
+- `src/charts.tsx` draws the charts, `src/pages/` has one file per page, `src/types.ts` mirrors the backend's schemas.
+- The backend side is `app/api/routes/crm.py` and `app/services/stats.py`. Every change made here is written to `admin_log`.
