@@ -5,7 +5,7 @@ An India-first home-services marketplace: book cleaning, plumbing, AC repair, sa
 | Folder | What it is | Docs |
 | --- | --- | --- |
 | [`fixora-app/`](fixora-app/) | Customer + partner mobile app (Expo, React Native, TypeScript) | [App README](fixora-app/README.md) |
-| [`fixora-backend/`](fixora-backend/) | API: login, catalog, bookings, addresses and the partner app (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
+| [`fixora-backend/`](fixora-backend/) | API: login, catalog, bookings, payments, wallet, tracking, the partner app and an admin page (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
 
 ## Run both locally
 
@@ -41,13 +41,14 @@ Scan the QR code with Expo Go. Keep the phone and computer on the same Wi-Fi: th
 finds the backend on port 8000 of the computer running Expo. To use a different server,
 set `EXPO_PUBLIC_API_URL` before `npm start`.
 
-No SMS provider is connected yet. In development the OTP screen shows the code for you.
+Everything works with no accounts or keys: the OTP screen shows the code for you, and online
+payments use a pretend page. To connect real SMS and Razorpay's test mode, see
+[Free accounts](fixora-backend/README.md#free-accounts).
 
-## Before deploying the backend
+## Put the backend online
 
-Set these in the server's environment. The defaults are public and only safe for local use.
+[`render.yaml`](render.yaml) sets up the API and a PostgreSQL database on Render. Follow
+[these steps](fixora-backend/README.md#put-it-online-with-render).
 
-- `ENV=prod`: otherwise the API returns every OTP in its response, so anyone could log in as any number.
-- `JWT_SECRET`: a long random value. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-- `DATABASE_URL`: a PostgreSQL database.
-- `CORS_ORIGINS`: your own web origins instead of `*`.
+With `ENV=prod` the server won't start unless it has a private `JWT_SECRET` and a PostgreSQL
+`DATABASE_URL`; `render.yaml` provides both.

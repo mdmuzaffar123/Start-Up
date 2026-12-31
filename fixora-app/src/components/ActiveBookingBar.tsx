@@ -10,7 +10,7 @@ import type { Booking } from '@/lib/bookings';
 import { formatSlot } from '@/lib/slots';
 
 // Routes where the floating bar must NOT appear (onboarding, the tracking
-// screen itself, modals, and the rating screen).
+// screen itself, modals, and screens with their own button at the bottom).
 const HIDDEN_ROOTS = new Set([
   undefined,
   'login',
@@ -23,6 +23,8 @@ const HIDDEN_ROOTS = new Set([
   'reschedule',
   'partner',
   'profile-edit',
+  'pay',
+  'refer',
 ]);
 
 const TAB_BAR_HEIGHT = 62;
@@ -55,7 +57,9 @@ export function ActiveBookingBar() {
   const root = segments[0] as string | undefined;
   const inTabs = root === '(tabs)';
 
-  if (!active || HIDDEN_ROOTS.has(root)) return null;
+  const onPlus = (segments as string[])[1] === 'plus';
+
+  if (!active || HIDDEN_ROOTS.has(root) || onPlus) return null;
 
   const bottom = (inTabs ? TAB_BAR_HEIGHT : 0) + insets.bottom + (inTabs ? 8 : 16);
 

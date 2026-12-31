@@ -77,4 +77,10 @@ export function bookingTitle(b: Booking): string {
 /** The customer can still cancel or move it (the server enforces this too). */
 export const isChangeable = (b: Booking) => b.status === 'confirmed' || b.status === 'assigned';
 
-export const PAYMENT_LABEL = { later: 'Pay after service', upi: 'UPI', card: 'Card', wallet: 'Fixora wallet' } as const;
+/** How a booking is being paid, and whether it has been. */
+export function paymentLine(b: Booking): string {
+  if (b.paymentStatus === 'paid') return b.paymentMethod === 'wallet' ? 'Paid from your wallet' : 'Paid online';
+  if (b.paymentStatus === 'refunded') return 'Refunded';
+  if (b.paymentStatus === 'collected') return 'Paid to the professional';
+  return b.paymentMethod === 'online' ? 'Not paid yet' : 'Pay after the service';
+}

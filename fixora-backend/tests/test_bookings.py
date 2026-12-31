@@ -14,16 +14,13 @@ from app.services.slots import IST, is_bookable
 
 class PricingTest(unittest.TestCase):
     def test_matches_the_apps_bill(self):
-        b = compute_bill(3497, "FIXORA20", "later")
-        self.assertEqual((b.discount, b.tax, b.total), (400, 557, 3654))
+        b = compute_bill(3497, "FIXORA20", is_plus=False)
+        self.assertEqual((b.visit_fee, b.discount, b.tax, b.total), (49, 400, 566, 3712))
+        b = compute_bill(3497, "FIXORA20", is_plus=True)
+        self.assertEqual((b.visit_fee, b.discount, b.tax, b.total), (0, 750, 494, 3241))
 
     def test_worker_share_ignores_coupons(self):
         self.assertEqual(partner_payout(599), 491)
-
-    def test_method_discounts(self):
-        self.assertEqual(compute_bill(599, None, "upi").total, 707 - 25)
-        self.assertEqual(compute_bill(599, None, "card").total, 707 - 71)
-        self.assertEqual(compute_bill(5000, None, "card").method_discount, 150)
 
 
 class SlotTest(unittest.TestCase):
@@ -51,7 +48,7 @@ class BookingApiTest(ApiTest):
         b = r.json()
         self.assertRegex(b["code"], r"^FIX-[2-9A-Z]{6}$")
         self.assertRegex(b["startOtp"], r"^\d{4}$")
-        self.assertEqual((b["status"], b["total"], b["paymentStatus"]), ("confirmed", 707, "due"))
+        self.assertEqual((b["status"], b["total"], b["paymentStatus"]), ("confirmed", 765, "due"))
         self.assertIn("confirmed", b["history"])
         self.assertEqual(self.listed(), [b])
         self.assertEqual(self.client.get(f"/bookings/{b['code']}", headers=self.auth).json(), b)
@@ -73,12 +70,12 @@ class BookingApiTest(ApiTest):
     def test_app_cannot_choose_the_price(self):
         r = self.book(expectedTotal=1)
         self.assertEqual(r.status_code, 409)
-        self.assertIn("₹707", r.json()["detail"])
+        self.assertIn("₹765", r.json()["detail"])
         self.assertEqual(self.listed(), [])
 
     def test_package_price_is_used(self):
         item = {"serviceId": "deep-2bhk", "package": "Premium + sofa shampoo", "qty": 1}
-        r = self.book(items=[item], expectedTotal=3399 + 612)
+        r = self.book(items=[item], expectedTotal=4069)
         self.assertEqual(r.status_code, 201, r.text)
         self.assertEqual(r.json()["items"][0]["price"], 3399)
 
@@ -97,7 +94,7 @@ class BookingApiTest(ApiTest):
         self.assertEqual(len(self.listed()), 1)
 
     def test_coupon_is_for_the_first_booking_only(self):
-        used = dict(coupon="FIXORA20", expectedTotal=565)
+        used = dict(coupon="FIXORA20", expectedTotal=623)
         first = self.book(**used)
         self.assertEqual(first.status_code, 201, first.text)
         self.assertEqual(self.book(**used).status_code, 400)

@@ -1,15 +1,17 @@
 """Bookings and the services in them."""
-from datetime import date as date_, datetime, timezone
+from datetime import date as date_, datetime, timedelta, timezone
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, text
+from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.partner import Partner
+from app.services.geo import distance_km, eta_minutes
 
 # A booking moves through these in order; it can be cancelled before "on_the_way".
 STATUS_FLOW = ["confirmed", "assigned", "on_the_way", "in_progress", "completed"]
 CANCELLED = "cancelled"
+LOCATION_FRESH = timedelta(minutes=3)  # older positions would mislead the customer
 CHANGEABLE = {"confirmed", "assigned"}  # customer may still cancel or reschedule
 
 
@@ -32,9 +34,9 @@ class Booking(Base):
     phone: Mapped[str] = mapped_column(String(20))
     address: Mapped[str] = mapped_column(String(300))
 
-    payment_method: Mapped[str] = mapped_column(String(10))  # later | upi | card | wallet
-    # due -> collected (the worker says the customer paid them). A payment gateway
-    # will add "paid", which must only ever be set by the gateway.
+    payment_method: Mapped[str] = mapped_column(String(10))  # later | online | wallet (older bookings: upi | card)
+    # due -> paid -> refunded, set only by services/payments.py, or
+    # due -> collected, when the worker says the customer paid them.
     payment_status: Mapped[str] = mapped_column(String(10), default="due")
     coupon: Mapped[str | None] = mapped_column(String(20), nullable=True)
     item_total: Mapped[int] = mapped_column(Integer)
@@ -43,6 +45,10 @@ class Booking(Base):
     tax: Mapped[int] = mapped_column(Integer)
     method_discount: Mapped[int] = mapped_column(Integer)
     total: Mapped[int] = mapped_column(Integer)
+
+    tip: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)  # copied from the address
+    lng: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     partner_id: Mapped[int | None] = mapped_column(ForeignKey("partners.user_id"), nullable=True, index=True)
     partner: Mapped[Partner | None] = relationship(lazy="joined")
@@ -70,6 +76,25 @@ class Booking(Base):
         """Shared with the customer only while the job is on."""
         on = self.status in ("assigned", "on_the_way", "in_progress")
         return self.partner.phone if self.partner and on else None
+
+    @property
+    def partner_name(self) -> str | None:
+        return self.pro_name
+
+    @property
+    def pro_location(self) -> dict | None:
+        """Where the worker is, shared only while they are on the way."""
+        p = self.partner
+        if self.status != "on_the_way" or not p or p.lat is None or p.located_at is None:
+            return None
+        if datetime.now(timezone.utc).replace(tzinfo=None) - p.located_at > LOCATION_FRESH:
+            return None
+        km = None if self.lat is None else distance_km(p.lat, p.lng, self.lat, self.lng)
+        return {
+            "lat": p.lat, "lng": p.lng,
+            "distance_km": None if km is None else round(km, 1),
+            "eta_minutes": None if km is None else eta_minutes(km),
+        }
 
 
 class BookingItem(Base):

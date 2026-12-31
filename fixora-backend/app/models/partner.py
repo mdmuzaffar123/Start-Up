@@ -1,7 +1,7 @@
 """Workers (professionals) who carry out bookings."""
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -20,5 +20,9 @@ class Partner(Base):
     aadhaar_last4: Mapped[str] = mapped_column(String(4))
     status: Mapped[str] = mapped_column(String(12), default="pending")  # pending | approved | rejected
     online: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Last position their phone sent. Cleared when they go offline.
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lng: Mapped[float | None] = mapped_column(Float, nullable=True)
+    located_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # When they agreed to the policies and the background check.
     consented_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))

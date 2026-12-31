@@ -8,7 +8,6 @@ export type CartLine = { id: string; pkg: string | null; qty: number };
 type CartState = {
   lines: CartLine[];
   coupon: string | null;
-  isPlus: boolean;
   /** Adds the service's first package unless one is given. */
   add: (id: string, pkg?: string) => void;
   setQty: (line: CartLine, qty: number) => void;
@@ -31,7 +30,6 @@ export function linePrice(line: CartLine): number {
 export const useCart = create<CartState>((set) => ({
   lines: [],
   coupon: null,
-  isPlus: true,
   add: (id, pkg) =>
     set((s) => {
       const line = { id, pkg: pkg ?? useCatalog.getState().packagesFor(id)[0]?.name ?? null, qty: 1 };
@@ -52,7 +50,8 @@ export type Bill = {
   count: number;
   itemTotal: number;
   visitFee: number;
-  discount: number;
+  couponDiscount: number;
+  plusDiscount: number;
   tax: number;
   total: number;
 };
@@ -70,8 +69,9 @@ export function computeBill(lines: CartLine[], coupon: string | null, isPlus: bo
     count += line.qty;
   }
   const visitFee = isPlus || itemTotal === 0 ? 0 : VISIT_FEE;
-  const discount = coupon === 'FIXORA20' ? Math.min(400, Math.round((itemTotal * 20) / 100)) : 0;
-  const taxable = itemTotal + visitFee - discount;
+  const couponDiscount = coupon === 'FIXORA20' ? Math.min(400, Math.round((itemTotal * 20) / 100)) : 0;
+  const plusDiscount = isPlus ? Math.min(400, Math.round((itemTotal * 10) / 100)) : 0;
+  const taxable = itemTotal + visitFee - couponDiscount - plusDiscount;
   const tax = Math.round((Math.max(0, taxable) * GST_PERCENT) / 100);
-  return { count, itemTotal, visitFee, discount, tax, total: Math.max(0, taxable + tax) };
+  return { count, itemTotal, visitFee, couponDiscount, plusDiscount, tax, total: Math.max(0, taxable + tax) };
 }

@@ -10,7 +10,7 @@ import type { Category, Service, Package } from '@/data/catalog';
  */
 function resolveBaseUrl(): string {
   const override = process.env.EXPO_PUBLIC_API_URL;
-  if (override) return override;
+  if (override) return override.replace(/\/+$/, '');
 
   const hostUri =
     (Constants.expoConfig as any)?.hostUri ||

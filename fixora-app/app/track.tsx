@@ -7,7 +7,13 @@ import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Text, Row, Avatar, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { activeBooking, bookingTitle, useBooking } from '@/store/booking';
+import { Scooter } from '@/components/Scooter';
+import { LiveMap, hasLiveMap } from '@/components/LiveMap';
+import { activeBooking, bookingTitle, paymentLine, useBooking } from '@/store/booking';
+import { useAccount } from '@/store/account';
+import { pay } from '@/store/payment';
+import { notify } from '@/lib/dialog';
+import { inr } from '@/lib/money';
 import type { Booking, BookingStatus } from '@/lib/bookings';
 import { formatMoment, formatSlot } from '@/lib/slots';
 
@@ -90,6 +96,10 @@ function TrackBooking({ booking }: { booking: Booking }) {
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
         <View style={{ height: MAP_H, backgroundColor: '#E4EAE4' }}>
+          {hasLiveMap && booking.lat != null && booking.lng != null ? (
+            <LiveMap home={{ lat: booking.lat, lng: booking.lng }} pro={booking.proLocation} height={MAP_H} />
+          ) : (
+          <>
           <Svg width={W} height={MAP_H} viewBox={`0 0 ${W} ${MAP_H}`} fill="none">
             <Rect width={W} height={MAP_H} fill="#E4EAE4" />
             {[0.30, 0.52, 0.78].map((f, i) => (
@@ -118,6 +128,8 @@ function TrackBooking({ booking }: { booking: Booking }) {
 
           {/* Worker riding in — animates only while the job is on the way */}
           {(riding || booking.status === 'in_progress') && <Rider pts={pts} riding={riding} />}
+          </>
+          )}
 
           <Pressable accessibilityLabel="Go back" onPress={() => router.replace('/(tabs)')} style={{ position: 'absolute', top: 16, left: 18, width: 40, height: 40, borderRadius: radius.pill, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', ...pillShadow }}>
             <Icon name="back" size={18} />
@@ -147,6 +159,13 @@ function TrackBooking({ booking }: { booking: Booking }) {
             <View style={{ width: 9, height: 9, borderRadius: radius.pill, backgroundColor: booking.status === 'cancelled' ? C.danger : C.success }} />
             <Text variant="h2">{HEADLINE[booking.status]}</Text>
           </Row>
+          {riding && (
+            <Text variant="small" color={C.muted} style={{ marginTop: -6, marginBottom: 14 }}>
+              {booking.proLocation?.etaMinutes != null
+                ? `About ${booking.proLocation.etaMinutes} min away · ${booking.proLocation.distanceKm} km`
+                : 'Their live position will show here when their phone shares it.'}
+            </Text>
+          )}
 
           <Row style={{ gap: 13, paddingBottom: 16, borderBottomWidth: 1, borderColor: C.hairline }}>
             <Avatar initials={pro ? pro.split(' ').map((w) => w[0]).join('').slice(0, 2) : '?'} size={52} bg={C.brandSoft} fg={C.brandDark} />
@@ -172,7 +191,7 @@ function TrackBooking({ booking }: { booking: Booking }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text variant="smallStrong">{pro ? `Can't reach ${pro.split(' ')[0]}?` : 'Need help with this booking?'}</Text>
-              <Text variant="caption" color="#7A4A20" style={{ marginTop: 2 }}>Chat with our AI assistant.</Text>
+              <Text variant="caption" color="#7A4A20" style={{ marginTop: 2 }}>Chat with the Fixora Assistant.</Text>
             </View>
             <Icon name="chevron" size={16} color={C.accentInk} />
           </Pressable>
@@ -197,6 +216,8 @@ function TrackBooking({ booking }: { booking: Booking }) {
             </View>
           )}
 
+          {booking.status !== 'cancelled' && <PaymentCard booking={booking} />}
+
           {booking.status === 'completed' && (
             <Button
               title={booking.rating ? 'View invoice' : 'Rate this visit'}
@@ -209,6 +230,35 @@ function TrackBooking({ booking }: { booking: Booking }) {
         </ScrollView>
       </View>
     </SafeAreaView>
+  );
+}
+
+function PaymentCard({ booking }: { booking: Booking }) {
+  const account = useAccount((s) => s.account);
+  const [busy, setBusy] = useState(false);
+  const due = booking.paymentStatus === 'due';
+  const settle = async (method: 'online' | 'wallet') => {
+    setBusy(true);
+    try {
+      await pay({ purpose: 'booking', bookingCode: booking.code, method }, 'back');
+    } catch (e) {
+      notify("Couldn't take the payment", (e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: radius.card, padding: 14, marginTop: 14 }}>
+      <Row style={{ justifyContent: 'space-between', gap: 10 }}>
+        <Text variant="small" color={C.muted} style={{ flex: 1 }}>{paymentLine(booking)}</Text>
+        <Text variant="price" style={{ fontSize: 16 }}>{inr(booking.total)}</Text>
+      </Row>
+      {due && (
+        <Row style={{ gap: 9, marginTop: account?.onlinePayments ? 12 : 0 }}>
+          {account?.onlinePayments && <Button title="Pay online" disabled={busy} style={{ flex: 1, minHeight: 42 }} onPress={() => settle('online')} />}
+          {!!account && account.wallet >= booking.total && <Button title="Use wallet" kind="secondary" disabled={busy} style={{ flex: 1, minHeight: 42 }} onPress={() => settle('wallet')} />}
+        </Row>
+      )}
+    </View>
   );
 }
 
@@ -294,25 +344,5 @@ function RiderPulse() {
         transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }],
       }}
     />
-  );
-}
-
-function Scooter() {
-  return (
-    <Svg width={30} height={24} viewBox="0 0 48 38" fill="none">
-      {/* scooter */}
-      <Circle cx={11} cy={31} r={5.5} fill="none" stroke={C.brand} strokeWidth={3} />
-      <Circle cx={38} cy={31} r={5.5} fill="none" stroke={C.brand} strokeWidth={3} />
-      <Path d="M11 31 H25" stroke={C.brand} strokeWidth={3} strokeLinecap="round" />
-      <Path d="M25 31 L33 18" stroke={C.brand} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M30 18 H38" stroke={C.brand} strokeWidth={3} strokeLinecap="round" />
-      <Path d="M33 18 L38 31" stroke={C.brand} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-      {/* rider */}
-      <Circle cx={22} cy={9} r={4} fill={C.ink} />
-      <Path d="M22 13 L25 23" stroke={C.ink} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M24 16 L32 18" stroke={C.ink} strokeWidth={3.2} strokeLinecap="round" />
-      <Path d="M25 23 L18 30" stroke={C.ink} strokeWidth={3.2} strokeLinecap="round" />
-      <Path d="M25 23 H18" stroke={C.ink} strokeWidth={3.2} strokeLinecap="round" />
-    </Svg>
   );
 }

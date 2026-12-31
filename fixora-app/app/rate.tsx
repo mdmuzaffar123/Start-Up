@@ -6,15 +6,17 @@ import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button, Avatar } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { downloadInvoice } from '@/lib/invoice';
-import { PAYMENT_LABEL, bookingTitle, groupBookings, useBooking } from '@/store/booking';
+import { bookingTitle, groupBookings, paymentLine, useBooking } from '@/store/booking';
 import type { Booking } from '@/lib/bookings';
 import { formatMoment } from '@/lib/slots';
 import { inr } from '@/lib/money';
 import { notify } from '@/lib/dialog';
+import { useAccount } from '@/store/account';
+import { pay } from '@/store/payment';
 
 const WORDS = ['', 'Poor', 'Below par', 'Okay', 'Good', 'Excellent'];
 const TAGS = ['On time', 'Thorough', 'Polite', 'Clean worker', 'Explained the work', 'Carried own tools'];
-const TIPS = ['No tip', '₹30', '₹50', '₹100'];
+const TIPS = [0, 30, 50, 100];
 
 function invoiceFor(b: Booking) {
   return {
@@ -32,8 +34,6 @@ function invoiceFor(b: Booking) {
   };
 }
 
-const paymentLine = (b: Booking) => `${PAYMENT_LABEL[b.paymentMethod]} — ${b.paymentStatus === 'collected' ? 'paid to the professional' : 'payment due'}`;
-
 export default function Rate() {
   const { code } = useLocalSearchParams<{ code?: string }>();
   const completed = groupBookings(useBooking((s) => s.bookings) ?? []).completed;
@@ -49,6 +49,10 @@ function RateBooking({ booking }: { booking: Booking }) {
   const [saving, setSaving] = useState(false);
   const [tags, setTags] = useState<number[]>([]);
   const [tip, setTip] = useState(0);
+  const account = useAccount((s) => s.account);
+  // Tips come from the wallet if it has enough, otherwise from an online payment.
+  const tipFrom = (account?.wallet ?? 0) >= tip ? 'wallet' : 'online';
+  const canTip = !booking.tip && !!booking.proName && (!!account?.onlinePayments || (account?.wallet ?? 0) >= TIPS[1]);
   const [busy, setBusy] = useState(false);
 
   const toggleTag = (i: number) => setTags((t) => (t.includes(i) ? t.filter((x) => x !== i) : [...t, i]));
@@ -72,12 +76,23 @@ function RateBooking({ booking }: { booking: Booking }) {
   const submit = async () => {
     setSaving(true);
     try {
-      await useBooking.getState().rate(booking.code, { rating, tags: tags.map((i) => TAGS[i]), review: review.trim() });
-      router.replace('/(tabs)');
+      // Already rated if they came back from an unfinished tip payment.
+      if (!booking.rating) await useBooking.getState().rate(booking.code, { rating, tags: tags.map((i) => TAGS[i]), review: review.trim() });
     } catch (e) {
       notify("Couldn't save your rating", (e as Error).message);
       setSaving(false);
+      return;
     }
+    if (!tip) {
+      router.replace('/(tabs)');
+      return;
+    }
+    try {
+      await pay({ purpose: 'tip', bookingCode: booking.code, amount: tip, method: tipFrom }, '/(tabs)');
+    } catch (e) {
+      notify("Your rating is saved, but the tip didn't go through", (e as Error).message);
+    }
+    setSaving(false);
   };
 
   return (
@@ -87,7 +102,7 @@ function RateBooking({ booking }: { booking: Booking }) {
       footer={
         <Row style={{ gap: 14 }}>
           <View style={{ flex: 1 }}>
-            <Text variant="small" color={C.muted}>{rating === 0 ? 'Tap a star to rate' : tip === 0 ? 'No tip added' : `Tip ${TIPS[tip]}`}</Text>
+            <Text variant="small" color={C.muted}>{rating === 0 ? 'Tap a star to rate' : tip === 0 ? 'No tip added' : `Tip ${inr(tip)} · ${tipFrom === 'wallet' ? 'from your wallet' : 'paid online'}`}</Text>
           </View>
           <Button title={saving ? 'Saving…' : 'Submit'} disabled={saving || rating === 0} onPress={submit} />
         </Row>
@@ -98,7 +113,7 @@ function RateBooking({ booking }: { booking: Booking }) {
           <Icon name="check" size={19} color={C.surface} strokeWidth={2.4} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" color={C.successInk}>{inr(booking.total)} · {paymentLine(booking)}</Text>
+          <Text variant="bodyStrong" color={C.successInk}>{inr(booking.total)} · {paymentLine(booking)}{booking.tip ? ` · tip ${inr(booking.tip)}` : ''}</Text>
           <Text variant="caption" color="#2F6B45" style={{ marginTop: 2 }}>{booking.code} · {formatMoment(booking.history.completed!)}</Text>
         </View>
       </View>
@@ -118,7 +133,7 @@ function RateBooking({ booking }: { booking: Booking }) {
         <View style={{ marginTop: 12, backgroundColor: C.brandTint, borderRadius: radius.md, padding: 11, flexDirection: 'row', gap: 9, alignItems: 'center' }}>
           <Icon name="sparkle" size={16} color={C.brand} />
           <Text variant="caption" color={C.brandDark} style={{ flex: 1 }}>
-            Your rating goes to {pro}'s performance score — higher-rated pros get more jobs, faster.
+            Your rating counts towards {pro}'s average score.
           </Text>
         </View>
       </Card>
@@ -146,17 +161,17 @@ function RateBooking({ booking }: { booking: Booking }) {
         />
       </Card>
 
-      <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
-        <Text variant="h3" style={{ marginBottom: 4 }}>Add a tip for the team</Text>
+      {canTip && <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
+        <Text variant="h3" style={{ marginBottom: 4 }}>Add a tip</Text>
         <Text variant="small" color={C.muted} style={{ marginBottom: 13 }}>100% of the tip goes to {pro}.</Text>
         <Row style={{ gap: 8 }}>
-          {TIPS.map((t, i) => (
-            <Pressable key={t} onPress={() => setTip(i)} style={{ flex: 1, borderWidth: 1.5, borderColor: tip === i ? C.brand : C.borderStrong, backgroundColor: tip === i ? C.brand : C.surface, borderRadius: radius.md, paddingVertical: 11, alignItems: 'center' }}>
-              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, color: tip === i ? C.surface : C.ink2 }}>{t}</Text>
+          {TIPS.map((t) => (
+            <Pressable key={t} accessibilityRole="button" onPress={() => setTip(t)} style={{ flex: 1, borderWidth: 1.5, borderColor: tip === t ? C.brand : C.borderStrong, backgroundColor: tip === t ? C.brand : C.surface, borderRadius: radius.md, paddingVertical: 11, alignItems: 'center' }}>
+              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 14, color: tip === t ? C.surface : C.ink2 }}>{t ? inr(t) : 'No tip'}</Text>
             </Pressable>
           ))}
         </Row>
-      </Card>
+      </Card>}
 
       <Card raised style={{ marginHorizontal: space.lg }}>
         <Row style={{ gap: 12, alignItems: 'center', marginBottom: 13 }}>

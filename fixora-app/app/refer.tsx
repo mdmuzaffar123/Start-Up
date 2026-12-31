@@ -1,45 +1,46 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Pressable, Share, Linking } from 'react-native';
+import { router } from 'expo-router';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-
-const CODE = 'AARAV150';
-const LINK = 'https://fixora.app/r/AARAV150';
-const MESSAGE =
-  `Get ₹150 off your first home service on Fixora with my code ${CODE}. ` +
-  `Verified pros, upfront prices, 30-day guarantee. Download: ${LINK}`;
-
-async function systemShare() {
-  try {
-    await Share.share({ message: MESSAGE });
-  } catch {}
-}
-
-async function shareVia(url: string) {
-  try {
-    const ok = await Linking.canOpenURL(url);
-    if (ok) await Linking.openURL(url);
-    else await systemShare();
-  } catch {
-    await systemShare();
-  }
-}
+import { Field } from '@/components/Field';
+import { isLoggedIn } from '@/store/auth';
+import { useAccount, useAccountRefresh } from '@/store/account';
+import { inr } from '@/lib/money';
+import { notify } from '@/lib/dialog';
 
 const steps = [
-  { n: '1', title: 'Share your link', desc: 'Send your code to friends and neighbours.' },
-  { n: '2', title: 'They book their first service', desc: 'Your friend gets ₹150 off their first booking.' },
-  { n: '3', title: 'You both earn', desc: 'You get ₹150 in your wallet once their first job is done.' },
+  { n: '1', title: 'Share your code', desc: 'Send it to friends and neighbours.' },
+  { n: '2', title: 'They enter it and book', desc: 'Before their first visit is finished.' },
+  { n: '3', title: 'You both earn', desc: 'The reward reaches both wallets once their first visit is done.' },
 ];
 
 export default function Refer() {
+  useAccountRefresh();
+  const { account, error } = useAccount();
+  if (!account) {
+    return (
+      <Screen edges={['top']} header={<Header title="Refer & Earn" />} contentStyle={{ padding: space.xxl, paddingTop: 60, gap: 16 }}>
+        <Text variant="body" center color={C.muted}>{isLoggedIn() ? error ?? 'Loading your code…' : 'Log in to get your own referral code.'}</Text>
+        {!isLoggedIn() && <Button title="Log in" onPress={() => router.push('/login')} />}
+      </Screen>
+    );
+  }
+  const { code, reward, joined, earned, canEnterCode } = account.referral;
+  const message =
+    `Try Fixora for home services. Enter my code ${code} under Account > Refer & earn, ` +
+    `and we both get ${inr(reward)} in our Fixora wallet after your first visit.`;
+  const systemShare = () => Share.share({ message }).catch(() => {});
+  const shareVia = (url: string) => Linking.openURL(url).catch(systemShare);
+
   return (
     <Screen
       edges={['top']}
       header={<Header title="Refer & Earn" />}
-      footer={<Button title="Share your link" full left={<Icon name="share" size={17} color={C.surface} />} onPress={systemShare} />}
+      footer={<Button title="Share your code" full left={<Icon name="share" size={17} color={C.surface} />} onPress={systemShare} />}
     >
       {/* Hero */}
       <View style={{ backgroundColor: C.brandDark, paddingHorizontal: space.screen, paddingTop: 20, paddingBottom: 26, alignItems: 'center' }}>
@@ -47,18 +48,17 @@ export default function Refer() {
           <Icon name="gift" size={32} color={C.surface} />
         </View>
         <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 15, color: C.brandMint }}>You earn</Text>
-        <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 44, color: C.surface, letterSpacing: -1, marginTop: 2 }}>₹150</Text>
+        <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 44, lineHeight: 52, color: C.surface, letterSpacing: -1, marginTop: 2 }}>{inr(reward)}</Text>
         <Text variant="small" center color={C.onDark} style={{ marginTop: 6 }}>
-          for every friend who books their first service — and they get ₹150 off too.
+          when a friend finishes their first visit, and they get {inr(reward)} too.
         </Text>
       </View>
 
       {/* Earnings so far */}
       <Row style={{ marginHorizontal: space.lg, marginTop: -16, marginBottom: 16, backgroundColor: C.surface, borderRadius: radius.card, borderWidth: 1, borderColor: C.line, paddingVertical: 14 }}>
         {[
-          { v: '₹450', l: 'Earned so far' },
-          { v: '3', l: 'Friends joined' },
-          { v: '₹300', l: 'Pending' },
+          { v: inr(earned), l: 'Earned so far' },
+          { v: String(joined), l: joined === 1 ? 'Friend joined' : 'Friends joined' },
         ].map((s, i) => (
           <View key={s.l} style={{ flex: 1, alignItems: 'center', borderLeftWidth: i === 0 ? 0 : 1, borderColor: C.hairline }}>
             <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 19, color: C.ink }}>{s.v}</Text>
@@ -71,17 +71,19 @@ export default function Refer() {
       <Card raised style={{ marginHorizontal: space.lg, marginBottom: 16 }}>
         <Text variant="overline" color={C.muted} style={{ marginBottom: 10 }}>Your referral code</Text>
         <Row style={{ borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.brandEdge, backgroundColor: C.brandTint, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 13 }}>
-          <Text style={{ flex: 1, fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, letterSpacing: 2, color: C.ink }}>{CODE}</Text>
-          <Pressable onPress={systemShare} accessibilityLabel="Copy and share code"><Row style={{ gap: 6 }}><Icon name="copy" size={16} color={C.brandDark} /><Text variant="smallStrong" color={C.brandDark}>Copy</Text></Row></Pressable>
+          <Text style={{ flex: 1, fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, letterSpacing: 2, color: C.ink }}>{code}</Text>
+          <Pressable onPress={systemShare} accessibilityLabel="Share code"><Row style={{ gap: 6 }}><Icon name="share" size={16} color={C.brandDark} /><Text variant="smallStrong" color={C.brandDark}>Share</Text></Row></Pressable>
         </Row>
       </Card>
+
+      {canEnterCode && <EnterCode reward={reward} />}
 
       {/* Share apps */}
       <View style={{ paddingHorizontal: space.lg, marginBottom: 8 }}>
         <Text variant="h3" style={{ marginBottom: 14 }}>Share via</Text>
         <Row style={{ justifyContent: 'space-between' }}>
-          <AppBtn label="WhatsApp" onPress={() => shareVia(`whatsapp://send?text=${encodeURIComponent(MESSAGE)}`)}><WhatsApp /></AppBtn>
-          <AppBtn label="SMS" onPress={() => shareVia(`sms:?body=${encodeURIComponent(MESSAGE)}`)}><Sms /></AppBtn>
+          <AppBtn label="WhatsApp" onPress={() => shareVia(`whatsapp://send?text=${encodeURIComponent(message)}`)}><WhatsApp /></AppBtn>
+          <AppBtn label="SMS" onPress={() => shareVia(`sms:?body=${encodeURIComponent(message)}`)}><Sms /></AppBtn>
           <AppBtn label="Instagram" onPress={() => shareVia('instagram://app')}><Instagram /></AppBtn>
           <AppBtn label="Snapchat" onPress={() => shareVia('snapchat://')}><Snapchat /></AppBtn>
           <AppBtn label="Facebook" onPress={() => shareVia('fb://')}><Facebook /></AppBtn>
@@ -111,11 +113,32 @@ export default function Refer() {
         ))}
         <View style={{ marginTop: 14, backgroundColor: C.sunken, borderRadius: radius.md, padding: 12 }}>
           <Text variant="caption" color={C.muted}>
-            Rewards are credited after your friend's first booking is completed. Both rewards can be used on any service or withdrawn from your wallet.
+            Rewards arrive in both wallets when your friend's first visit is completed. They can be spent on Fixora.
           </Text>
         </View>
       </Card>
     </Screen>
+  );
+}
+
+function EnterCode({ reward }: { reward: number }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const use = async () => {
+    setBusy(true);
+    try {
+      await useAccount.getState().enterReferral(code.trim());
+      notify('Code added', `You and your friend each get ${inr(reward)} after your first visit.`);
+    } catch (e) {
+      notify("Couldn't use that code", (e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Card raised style={{ marginHorizontal: space.lg, marginBottom: 16 }}>
+      <Field label="Have a friend's code?" value={code} onChange={setCode} placeholder="FIXAB234" autoCapitalize="characters" autoCorrect={false} maxLength={12} last />
+      <Button title={busy ? 'Checking…' : 'Use code'} kind="secondary" full disabled={busy || code.trim().length < 4} style={{ marginTop: 12, minHeight: 44 }} onPress={use} />
+    </Card>
   );
 }
 

@@ -7,6 +7,7 @@ import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { useCatalog } from '@/store/catalog';
 import { useCart, computeBill } from '@/store/cart';
+import { useIsPlus } from '@/store/account';
 import { inr } from '@/lib/money';
 
 export default function Category() {
@@ -16,7 +17,8 @@ export default function Category() {
   const cat = categories.find((c) => c.slug === slug) ?? categories[0];
   const inCat = services.filter((s) => s.categorySlug === cat.slug);
   const list = inCat.length ? inCat : services.filter((s) => s.categorySlug === 'cleaning');
-  const { lines, coupon, isPlus, add } = useCart();
+  const { lines, coupon, add } = useCart();
+  const isPlus = useIsPlus();
   const bill = computeBill(lines, coupon, isPlus);
 
   return (

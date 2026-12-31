@@ -10,6 +10,8 @@ import { useCatalog } from '@/store/catalog';
 import { offers, trustPoints } from '@/data/offers';
 import { useProfile } from '@/store/profile';
 import { useDefaultAddress } from '@/store/addresses';
+import { useBooking } from '@/store/booking';
+import { useAccount, useAccountRefresh } from '@/store/account';
 import { useT } from '@/store/i18n';
 import { inr } from '@/lib/money';
 
@@ -26,6 +28,11 @@ export default function Home() {
   const categories = useCatalog((s) => s.categories);
   const services = useCatalog((s) => s.services);
   const popular = services.filter((s) => s.popular);
+  useAccountRefresh();
+  const account = useAccount((s) => s.account);
+  const bookings = useBooking((s) => s.bookings) ?? [];
+  const bookedIds = new Set(bookings.filter((b) => b.status === 'completed').flatMap((b) => b.items.map((i) => i.serviceId)));
+  const bookedBefore = services.filter((s) => bookedIds.has(s.id)).slice(0, 3);
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.ground }}>
       <StatusBar style="dark" />
@@ -46,7 +53,7 @@ export default function Home() {
           </Pressable>
           <Pressable accessibilityLabel="Notifications" onPress={() => router.push('/notifications')} style={tile}>
             <Icon name="bell" size={19} />
-            <View style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: radius.pill, backgroundColor: C.accent, borderWidth: 1.5, borderColor: C.sunken }} />
+            {!!account?.unread && <View style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: radius.pill, backgroundColor: C.accent, borderWidth: 1.5, borderColor: C.sunken }} />}
           </Pressable>
           <Pressable accessibilityLabel="Edit profile" onPress={() => router.push('/profile-edit')}>
             {photoUri ? (
@@ -64,14 +71,14 @@ export default function Home() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 16, paddingBottom: 24 }}>
-        {/* Offers — managed from the admin panel */}
+        {/* Offers */}
         <Row style={{ paddingHorizontal: space.screen, justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
           <Text variant="h2">Offers for you</Text>
           {!!address && <Text variant="small" color={C.muted}>{address.area}</Text>}
         </Row>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 12 }}>
           {offers.map((o) => (
-            <Pressable key={o.id} onPress={() => router.push('/search')} style={{ width: 268, backgroundColor: o.bg, borderRadius: radius.card, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <Pressable key={o.id} onPress={() => router.push(o.href)} style={{ width: 268, backgroundColor: o.bg, borderRadius: radius.card, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 16, color: o.fg }}>{o.title}</Text>
                 <Text variant="small" color={o.dark ? C.onDark : o.fg} style={{ marginTop: 4, opacity: o.dark ? 1 : 0.8 }}>{o.subtitle}</Text>
@@ -89,7 +96,7 @@ export default function Home() {
         {/* Categories */}
         <Row style={{ paddingHorizontal: space.screen, justifyContent: 'space-between', alignItems: 'baseline', marginTop: 24, marginBottom: 12 }}>
           <Text variant="h2">What needs fixing?</Text>
-          <Pressable onPress={() => router.push('/search')}><Text variant="smallStrong" color={C.brandDark}>See all 42</Text></Pressable>
+          <Pressable onPress={() => router.push('/search')}><Text variant="smallStrong" color={C.brandDark}>See all</Text></Pressable>
         </Row>
         <View style={{ paddingHorizontal: space.screen, flexDirection: 'row', flexWrap: 'wrap', marginBottom: 20 }}>
           {categories.map((c) => (
@@ -117,15 +124,15 @@ export default function Home() {
         </Row>
 
         {/* Plus */}
-        <Pressable onPress={() => router.push('/(tabs)/plus')} style={{ marginHorizontal: space.screen, marginBottom: 20, backgroundColor: C.dark, borderRadius: radius.card, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        {!account?.plusUntil && <Pressable onPress={() => router.push('/(tabs)/plus')} style={{ marginHorizontal: space.screen, marginBottom: 20, backgroundColor: C.dark, borderRadius: radius.card, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 16, color: C.surface }}>Fixora Plus — ₹499/yr</Text>
-            <Text variant="small" color={C.onDark} style={{ marginTop: 3 }}>Free visits, 10% off every booking and priority 2-hour slots.</Text>
+            <Text variant="small" color={C.onDark} style={{ marginTop: 3 }}>No visit fee and 10% off every booking.</Text>
           </View>
           <View style={{ backgroundColor: C.accent, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 9 }}>
             <Text variant="smallStrong" color={C.surface}>Join</Text>
           </View>
-        </Pressable>
+        </Pressable>}
 
         {/* Most booked */}
         <View style={{ paddingHorizontal: space.screen, marginBottom: 12 }}>
@@ -152,12 +159,12 @@ export default function Home() {
         </ScrollView>
 
         {/* Book again */}
-        <View style={{ paddingHorizontal: space.screen, marginTop: 24, marginBottom: 12 }}>
+        {bookedBefore.length > 0 && <View style={{ paddingHorizontal: space.screen, marginTop: 24, marginBottom: 12 }}>
           <Text variant="h2">Book again</Text>
           <Text variant="small" color={C.muted}>Your recent services</Text>
-        </View>
+        </View>}
         <View style={{ paddingHorizontal: space.screen, gap: 10 }}>
-          {services.slice(2, 5).map((s) => (
+          {bookedBefore.map((s) => (
             <Pressable key={s.id} onPress={() => router.push(`/service/${s.id}`)} style={{ backgroundColor: C.surface, borderRadius: radius.card, borderWidth: 1, borderColor: C.line, padding: 13, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 46, height: 46, borderRadius: radius.md, backgroundColor: C.tint[s.tint].bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={s.icon} size={22} color={C.tint[s.tint].fg} strokeWidth={1.5} />

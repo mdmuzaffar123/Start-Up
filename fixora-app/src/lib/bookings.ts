@@ -2,7 +2,7 @@ import { request } from './client';
 import type { Slot } from './slots';
 
 export type BookingStatus = 'confirmed' | 'assigned' | 'on_the_way' | 'in_progress' | 'completed' | 'cancelled';
-export type PaymentMethod = 'later' | 'upi' | 'card' | 'wallet';
+export type PaymentMethod = 'later' | 'online' | 'wallet';
 
 export type BookingItem = { serviceId: string; name: string; package: string | null; price: number; qty: number };
 
@@ -16,8 +16,8 @@ export type Booking = Slot & {
   phone: string;
   address: string;
   paymentMethod: PaymentMethod;
-  /** collected: the professional was paid by hand. */
-  paymentStatus: 'due' | 'collected';
+  /** paid: online or from the wallet. collected: the professional was paid by hand. */
+  paymentStatus: 'due' | 'paid' | 'collected' | 'refunded';
   coupon: string | null;
   itemTotal: number;
   visitFee: number;
@@ -25,9 +25,15 @@ export type Booking = Slot & {
   tax: number;
   methodDiscount: number;
   total: number;
+  tip: number;
+  /** Where the visit is, if the address was found on the map. */
+  lat: number | null;
+  lng: number | null;
   proName: string | null;
   /** Only while the job is on. */
   proPhone: string | null;
+  /** Only while they are on the way and their phone is sharing it. */
+  proLocation: { lat: number; lng: number; distanceKm: number | null; etaMinutes: number | null } | null;
   startOtp: string;
   rating: number | null;
 };

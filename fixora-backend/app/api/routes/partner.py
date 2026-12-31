@@ -3,7 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
@@ -13,16 +13,20 @@ from app.models.catalog import Category, Service
 from app.models.partner import Partner
 from app.models.user import User
 from app.schemas.partner import (
-    CompleteIn, DayEarning, EarningsOut, JobsOut, MyJobOut, OnlineIn, OpenJobOut, PartnerIn, PartnerOut, StartIn,
+    CompleteIn, DayEarning, EarningsOut, JobsOut, LocationIn, MyJobOut, OnlineIn, OpenJobOut, PartnerIn, PartnerOut, StartIn,
 )
+from app.services.geo import distance_km
 from app.services.jobs import change, stamp, unassigned
+from app.services.notify import notify
 from app.services.slots import IST, starts_at
+from app.services.wallet import ONLINE_CASHBACK, credit, reward_referral
 
 router = APIRouter(prefix="/partner", tags=["partner"])
 
 ACTIVE = {"assigned", "on_the_way", "in_progress"}
 MAX_CODE_TRIES = 5
 CODE_LOCK_MINUTES = 10
+MAX_JOB_KM = 25  # jobs further away than this aren't offered
 
 
 def _fail(code: int, message: str) -> HTTPException:
@@ -54,7 +58,7 @@ def _my_job_out(job: Booking) -> MyJobOut:
     if job.status in ACTIVE:
         out.customer_name, out.customer_phone, out.address = job.contact_name, job.phone, job.address
     else:
-        out.customer_name = out.customer_phone = out.address = None
+        out.customer_name = out.customer_phone = out.address = out.lat = out.lng = None
     return out
 
 
@@ -84,15 +88,43 @@ def register(body: PartnerIn, user: User = Depends(get_current_user), db: Sessio
 @router.post("/online", response_model=PartnerOut)
 def set_online(body: OnlineIn, partner: Partner = Depends(get_approved_partner), db: Session = Depends(get_db)):
     partner.online = body.online
+    if not body.online:
+        partner.lat = partner.lng = partner.located_at = None
     db.commit()
     return partner
+
+
+@router.post("/location", status_code=status.HTTP_204_NO_CONTENT)
+def set_location(body: LocationIn, partner: Partner = Depends(get_approved_partner), db: Session = Depends(get_db)):
+    """The app sends this while the worker is online. A customer sees it only while the worker is on the way."""
+    partner.lat, partner.lng = body.lat, body.lng
+    partner.located_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.commit()
 
 
 # --- Jobs -------------------------------------------------------------------
 
 
+def _distance(partner: Partner, job: Booking) -> float | None:
+    """None if we don't know where one of them is."""
+    if partner.lat is None or job.lat is None:
+        return None
+    return distance_km(partner.lat, partner.lng, job.lat, job.lng)
+
+
+def _open_job_out(partner: Partner, job: Booking) -> OpenJobOut:
+    out = OpenJobOut.model_validate(job)
+    km = _distance(partner, job)
+    out.distance_km = None if km is None else max(1, round(km))
+    return out
+
+
+def _on(job: Booking) -> str:
+    return f"{job.code} on {job.date:%d %b} at {job.time}"
+
+
 def _open_jobs(db: Session, partner: Partner) -> list[Booking]:
-    """Unclaimed future bookings made up only of trades this worker does."""
+    """Unclaimed future bookings nearby, made up only of trades this worker does."""
     if not partner.online:
         return []
     now = datetime.now(IST)
@@ -103,7 +135,8 @@ def _open_jobs(db: Session, partner: Partner) -> list[Booking]:
         q = q.where(Booking.user_id != partner.user_id)
     jobs = db.scalars(q.order_by(Booking.date, Booking.time, Booking.id).limit(100)).all()
     can_do = set(db.scalars(select(Service.id).where(Service.category_slug.in_(partner.trades))))
-    return [j for j in jobs if starts_at(j.date, j.time) > now and all(i.service_id in can_do for i in j.items)]
+    return [j for j in jobs if starts_at(j.date, j.time) > now and all(i.service_id in can_do for i in j.items)
+            and (_distance(partner, j) or 0) <= MAX_JOB_KM]
 
 
 @router.get("/jobs", response_model=JobsOut)
@@ -115,7 +148,7 @@ def jobs(partner: Partner = Depends(get_approved_partner), db: Session = Depends
         .limit(100)
     )
     return JobsOut(
-        open=[OpenJobOut.model_validate(j) for j in _open_jobs(db, partner)],
+        open=[_open_job_out(partner, j) for j in _open_jobs(db, partner)],
         mine=[_my_job_out(j) for j in mine],
     )
 
@@ -138,6 +171,7 @@ def accept(code: str, partner: Partner = Depends(get_approved_partner), db: Sess
         db, job, {"confirmed"}, taken,
         # The customer may have moved it since this worker looked.
         Booking.partner_id.is_(None), Booking.date == job.date, Booking.time == job.time,
+        also=lambda: notify(db, job.user_id, f"{partner.name} is coming", f"They accepted {_on(job)}.", f"/track?code={job.code}"),
         status="assigned", partner_id=partner.user_id, history=stamp(job.history, "assigned"),
     )
     return _my_job_out(job)
@@ -149,6 +183,7 @@ def release(job: Booking = Depends(get_my_job), db: Session = Depends(get_db)):
     return change(
         db, job, {"assigned"}, "You can't give up this job any more",
         Booking.partner_id == job.partner_id,
+        also=lambda: notify(db, job.user_id, "Finding another professional", f"Yours can no longer make {_on(job)}. We're looking for someone else.", f"/track?code={job.code}"),
         **unassigned(job.history),
     )
 
@@ -162,6 +197,7 @@ def set_off(job: Booking = Depends(get_my_job), db: Session = Depends(get_db)):
     change(
         db, job, {"assigned"}, "This job was changed or cancelled",
         Booking.partner_id == job.partner_id,
+        also=lambda: notify(db, job.user_id, f"{job.pro_name} is on the way", "Share the start code only when they reach you.", f"/track?code={job.code}"),
         status="on_the_way", history=stamp(job.history, "on_the_way"),
     )
     return _my_job_out(job)
@@ -191,11 +227,22 @@ def start(body: StartIn, job: Booking = Depends(get_my_job), db: Session = Depen
 
 @router.post("/jobs/{code}/complete", response_model=MyJobOut)
 def complete(body: CompleteIn, job: Booking = Depends(get_my_job), db: Session = Depends(get_db)):
-    values = {"payment_status": "collected"} if body.payment_collected and job.payment_status == "due" else {}
+    def also():
+        if body.payment_collected:  # unless the customer has just paid online
+            db.execute(
+                update(Booking).where(Booking.id == job.id, Booking.payment_status == "due")
+                .values(payment_status="collected").execution_options(synchronize_session=False)
+            )
+        paid_online = select(Booking.id).where(Booking.id == job.id, Booking.payment_status == "paid", Booking.payment_method == "online")
+        if db.scalar(paid_online):
+            credit(db, job.user_id, ONLINE_CASHBACK, f"Cashback for paying {job.code} online")
+        reward_referral(db, job.user_id)
+        notify(db, job.user_id, "Job complete", f"How did {job.pro_name} do? Rate your visit.", f"/rate?code={job.code}")
+
     change(
         db, job, {"in_progress"}, "Start this job before completing it",
         Booking.partner_id == job.partner_id,
-        status="completed", history=stamp(job.history, "completed"), **values,
+        also=also, status="completed", history=stamp(job.history, "completed"),
     )
     return _my_job_out(job)
 
@@ -206,7 +253,7 @@ def complete(body: CompleteIn, job: Booking = Depends(get_my_job), db: Session =
 @router.get("/earnings", response_model=EarningsOut)
 def earnings(partner: Partner = Depends(get_approved_partner), db: Session = Depends(get_db)):
     rows = db.execute(
-        select(Booking.history, Booking.payout, Booking.total, Booking.payment_status, Booking.rating).where(
+        select(Booking.history, (Booking.payout + Booking.tip).label("payout"), Booking.total, Booking.payment_status, Booking.rating).where(
             Booking.partner_id == partner.user_id, Booking.status == "completed"
         )
     ).all()

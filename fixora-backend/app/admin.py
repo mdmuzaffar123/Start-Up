@@ -4,6 +4,7 @@
     python -m app.admin approve +919876543210
     python -m app.admin reject  +919876543210
 
+Uses the database in DATABASE_URL, which must already have been set up by the server.
 Only approve someone after checking their ID in person or on a call.
 """
 import sys
@@ -11,12 +12,11 @@ import sys
 from sqlalchemy import select
 
 from app.core.database import SessionLocal
-from app.main import prepare_database
+from app.db import tables  # noqa: F401  (registers them)
 from app.models.partner import Partner
 
 
 def main(args: list[str]) -> int:
-    prepare_database()
     with SessionLocal() as db:
         if args == ["list"]:
             for p in db.scalars(select(Partner).order_by(Partner.status, Partner.name)):

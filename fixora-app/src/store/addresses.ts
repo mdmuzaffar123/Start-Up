@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { request } from '@/lib/client';
 import { asUser, isLoggedIn } from '@/store/auth';
 
-export type NewAddress = { label: string; line: string; area: string; pincode: string };
+export type NewAddress = { label: string; line: string; area: string; pincode: string; lat: number | null; lng: number | null };
 export type Address = NewAddress & { id: number; isDefault: boolean };
 
 type AddressState = {

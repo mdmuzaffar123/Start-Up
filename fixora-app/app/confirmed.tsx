@@ -5,7 +5,7 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { PAYMENT_LABEL, useBooking } from '@/store/booking';
+import { paymentLine, useBooking } from '@/store/booking';
 import { formatSlot } from '@/lib/slots';
 import { inr } from '@/lib/money';
 
@@ -13,7 +13,7 @@ const steps = [
   { title: 'Professional assigned', desc: "You'll see their name on your booking.", done: false },
   { title: 'Live tracking opens', desc: 'Follow them on the map once they leave for your address.', done: false },
   { title: 'Share the start OTP', desc: 'A 4-digit code starts the job — never share before they arrive.', done: false },
-  { title: 'Inspect, then pay', desc: 'Check the work against the checklist, then pay and rate.', done: false },
+  { title: 'Check the work', desc: 'Go through the checklist together, then rate the visit.', done: false },
 ];
 
 export default function Confirmed() {
@@ -21,13 +21,11 @@ export default function Confirmed() {
   const booking = useBooking((s) => s.bookings?.find((b) => b.code === code));
   if (!booking) return <Redirect href="/(tabs)/bookings" />;
 
-  const prepaid = booking.paymentMethod !== 'later';
   const kv = [
     { k: 'Service', v: booking.items.map((i) => `${i.qty} × ${i.name}${i.package ? ` (${i.package})` : ''}`).join('\n') },
     { k: 'When', v: formatSlot(booking) },
     { k: 'Where', v: booking.address },
-    // No payment gateway yet: never tell the customer that money was taken.
-    { k: 'Payment', v: `${inr(booking.total)} · ${PAYMENT_LABEL[booking.paymentMethod]}${prepaid ? ' (not charged yet)' : ''}` },
+    { k: 'Payment', v: `${inr(booking.total)} · ${paymentLine(booking)}` },
   ];
 
   return (

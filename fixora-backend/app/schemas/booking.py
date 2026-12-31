@@ -1,13 +1,17 @@
 """Booking request/response shapes. JSON uses camelCase, like the app."""
-from datetime import date as date_
+from datetime import date as date_, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, StringConstraints
 from pydantic.alias_generators import to_camel
 
 
 class CamelModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+
+
+# Stored as UTC without a zone; phones need the Z to show it in local time.
+UtcTime = Annotated[datetime, PlainSerializer(lambda t: t.isoformat(timespec="seconds") + "Z", return_type=str)]
 
 
 def _text(low: int, high: int):
@@ -29,7 +33,7 @@ class BookingIn(SlotIn):
     items: list[BookingItemIn] = Field(min_length=1, max_length=20)
     contact_name: _text(1, 80)
     address_id: int
-    payment_method: Literal["later", "upi", "card", "wallet"]
+    payment_method: Literal["later", "online", "wallet"]  # online is paid after booking, with POST /payments
     coupon: str | None = None
     expected_total: int  # what the customer saw; we refuse rather than charge something else
     client_ref: _text(8, 64)
@@ -47,6 +51,13 @@ class BookingItemOut(CamelModel):
     package: str | None
     price: int
     qty: int
+
+
+class ProLocation(CamelModel):
+    lat: float
+    lng: float
+    distance_km: float | None
+    eta_minutes: int | None
 
 
 class BookingOut(CamelModel):
@@ -68,7 +79,11 @@ class BookingOut(CamelModel):
     tax: int
     method_discount: int
     total: int
+    tip: int
+    lat: float | None
+    lng: float | None
     pro_name: str | None
     pro_phone: str | None
+    pro_location: ProLocation | None
     start_otp: str
     rating: int | None

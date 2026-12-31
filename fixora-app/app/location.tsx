@@ -9,6 +9,7 @@ import { Field } from '@/components/Field';
 import { addressText, useAddresses, type Address } from '@/store/addresses';
 import { isLoggedIn, useAuth } from '@/store/auth';
 import { confirmAction, notify } from '@/lib/dialog';
+import { addressAt, currentPoint, pointOf, type Point } from '@/lib/location';
 
 const LABELS = ['Home', 'Office', 'Other'];
 
@@ -25,6 +26,9 @@ export default function Location() {
   const [area, setArea] = useState('');
   const [pincode, setPincode] = useState('');
   const [busy, setBusy] = useState(false);
+  // Set by "Use my current location"; forgotten if the area is then changed by hand.
+  const [point, setPoint] = useState<Point | null>(null);
+  const [locating, setLocating] = useState(false);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -36,10 +40,26 @@ export default function Location() {
     else router.replace('/(tabs)');
   };
 
+  const locateMe = async () => {
+    setLocating(true);
+    try {
+      const p = await currentPoint();
+      const found = await addressAt(p);
+      if (found.line && !line.trim()) setLine(found.line);
+      if (found.area) setArea(found.area);
+      if (found.pincode) setPincode(found.pincode);
+      setPoint(p);
+    } catch (e) {
+      notify("Couldn't find you", (e as Error).message);
+    }
+    setLocating(false);
+  };
+
   const save = async () => {
     setBusy(true);
     try {
-      await add({ label, line: line.trim(), area: area.trim(), pincode });
+      const at = point ?? (await pointOf(`${line.trim()}, ${area.trim()} ${pincode}, India`));
+      await add({ label, line: line.trim(), area: area.trim(), pincode, lat: at?.lat ?? null, lng: at?.lng ?? null });
       done();
     } catch (e) {
       notify("Couldn't save the address", (e as Error).message);
@@ -99,6 +119,16 @@ export default function Location() {
 
       {showForm && (
         <Card raised>
+          <Button
+            title={locating ? 'Finding you…' : point ? 'Location added' : 'Use my current location'}
+            kind="secondary"
+            full
+            disabled={locating}
+            left={<Icon name={point ? 'check' : 'navigate'} size={16} color={C.brandDark} />}
+            style={{ marginBottom: 8 }}
+            onPress={locateMe}
+          />
+          <Text variant="caption" center color={C.muted} style={{ marginBottom: 16 }}>Only use this if you are at the address now. Please check what it fills in.</Text>
           <Row style={{ gap: 8, marginBottom: 16 }}>
             {LABELS.map((l) => (
               <Pressable key={l} onPress={() => setLabel(l)} style={{ borderWidth: 1.5, borderColor: label === l ? C.brand : C.borderStrong, backgroundColor: label === l ? C.brandSoft : C.surface, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 }}>
@@ -107,8 +137,8 @@ export default function Location() {
             ))}
           </Row>
           <Field label="Flat, building and street" value={line} onChange={setLine} placeholder="B-404, Skyline Residency" maxLength={160} />
-          <Field label="Area and city" value={area} onChange={setArea} placeholder="Sector 62, Noida" maxLength={100} />
-          <Field label="Pincode" value={pincode} onChange={(t) => setPincode(t.replace(/\D/g, '').slice(0, 6))} placeholder="201309" keyboardType="number-pad" last />
+          <Field label="Area and city" value={area} onChange={(t) => { setArea(t); setPoint(null); }} placeholder="Sector 62, Noida" maxLength={100} />
+          <Field label="Pincode" value={pincode} onChange={(t) => { setPincode(t.replace(/\D/g, '').slice(0, 6)); setPoint(null); }} placeholder="201309" keyboardType="number-pad" last />
           {adding && (
             <Pressable onPress={() => setAdding(false)} style={{ alignSelf: 'center', marginTop: 16 }}>
               <Text variant="smallStrong" color={C.muted}>Back to saved addresses</Text>

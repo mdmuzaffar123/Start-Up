@@ -8,7 +8,7 @@ import { Icon } from '@/components/Icon';
 import { Field } from '@/components/Field';
 import { useCatalog } from '@/store/catalog';
 import { initialsOf } from '@/store/profile';
-import { isActiveJob, jobTitle, usePartner, usePartnerRefresh, type MyJob } from '@/store/partner';
+import { isActiveJob, jobTitle, usePartner, usePartnerRefresh, useShareLocation, type MyJob } from '@/store/partner';
 import { confirmAction, notify } from '@/lib/dialog';
 import { formatSlot } from '@/lib/slots';
 import { inr } from '@/lib/money';
@@ -37,6 +37,8 @@ function ActiveJob({ job }: { job: MyJob }) {
   const [busy, setBusy] = useState(false);
   const [startCode, setStartCode] = useState('');
   const [done, setDone] = useState<string[]>([]);
+  const locationProblem = useShareLocation(job.status === 'on_the_way');
+  const alreadyPaid = job.paymentStatus === 'paid';
   const tasks = job.items.flatMap((i) => serviceById(i.serviceId)?.included ?? []);
 
   const run = async (action: () => Promise<void>, failed: string) => {
@@ -61,6 +63,17 @@ function ActiveJob({ job }: { job: MyJob }) {
       collected ? 'Yes, close the job' : 'Close the job',
       () => run(() => complete(job.code, collected), "Couldn't close the job")
     );
+
+  const finishPaid = () =>
+    confirmAction('Finish this job?', 'The customer has already paid Fixora. Do not take any more money.', 'Finish', () =>
+      run(() => complete(job.code, false), "Couldn't close the job")
+    );
+
+  // The exact spot if we have it, otherwise a search for the address.
+  const directions =
+    job.lat != null
+      ? `https://www.google.com/maps/dir/?api=1&destination=${job.lat},${job.lng}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address ?? '')}`;
 
   return (
     <Screen
@@ -96,7 +109,7 @@ function ActiveJob({ job }: { job: MyJob }) {
         ) : job.status === 'on_the_way' ? (
           <Button title="Start work" full disabled={busy || startCode.length !== 4} onPress={begin} />
         ) : job.status === 'in_progress' ? (
-          <Button title={`Collect ${inr(job.total)} and close`} full disabled={busy} onPress={() => finish(true)} />
+          <Button title={alreadyPaid ? 'Finish job (already paid)' : `Collect ${inr(job.total)} and close`} full disabled={busy} onPress={() => (alreadyPaid ? finishPaid() : finish(true))} />
         ) : (
           <Button title="Back to jobs" full onPress={() => router.replace('/partner')} />
         )
@@ -108,15 +121,21 @@ function ActiveJob({ job }: { job: MyJob }) {
         <Text variant="small" color={C.muted} style={{ marginTop: 4 }}>{formatSlot(job)} · {job.code}</Text>
         {isActiveJob(job) && (
           <Button
-            title="Open in Maps"
+            title="Directions"
             kind="secondary"
             full
             left={<Icon name="navigate" size={16} color={C.ink} />}
             style={{ marginTop: 14, minHeight: 44 }}
-            onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address ?? '')}`)}
+            onPress={() => Linking.openURL(directions)}
           />
         )}
       </Card>
+
+      {job.status === 'on_the_way' && (
+        <Text variant="small" color={C.muted}>
+          {locationProblem ? `The customer can't see you on the map: ${locationProblem}` : 'The customer can see you on the map while this screen is open.'}
+        </Text>
+      )}
 
       {job.status === 'on_the_way' && (
         <Card raised>
@@ -150,11 +169,11 @@ function ActiveJob({ job }: { job: MyJob }) {
           <Text variant="h3" style={{ marginBottom: 12 }}>Payment</Text>
           <Row style={{ justifyContent: 'space-between', marginBottom: 9 }}>
             <Text variant="small" color={C.ink2}>Customer pays</Text>
-            <Text variant="small" color={C.ink2}>{inr(job.total)}{job.status === 'completed' ? (job.paymentStatus === 'collected' ? ' · collected' : ' · still due') : ''}</Text>
+            <Text variant="small" color={C.ink2}>{inr(job.total)}{alreadyPaid ? ' · paid online' : job.status === 'completed' ? (job.paymentStatus === 'collected' ? ' · collected' : ' · still due') : ''}</Text>
           </Row>
           <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', borderTopWidth: 1, borderColor: C.border, borderStyle: 'dashed', paddingTop: 11 }}>
             <Text variant="bodyStrong">You earn</Text>
-            <Text variant="price">{inr(job.payout)}</Text>
+            <Text variant="price">{inr(job.payout)}{job.tip ? ` + ${inr(job.tip)} tip` : ''}</Text>
           </Row>
         </Card>
       )}
@@ -169,7 +188,7 @@ function ActiveJob({ job }: { job: MyJob }) {
           }
         />
       )}
-      {job.status === 'in_progress' && <LinkButton title="Customer didn't pay" onPress={() => finish(false)} />}
+      {job.status === 'in_progress' && !alreadyPaid && <LinkButton title="Customer didn't pay" onPress={() => finish(false)} />}
     </Screen>
   );
 }

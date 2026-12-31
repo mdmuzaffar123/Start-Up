@@ -6,12 +6,8 @@ from unittest import mock
 
 from tests.base import TOMORROW, ApiTest
 
-from sqlalchemy import create_engine, text
-
 from app import admin
 from app.core.config import settings
-from app.core.database import Base
-from app.db.upgrade import add_missing_columns
 
 WORKER = {
     "name": "Rohit Kumar", "trades": ["ac"], "experienceYears": 6,
@@ -98,7 +94,7 @@ class PartnerTest(ApiTest):
     def test_only_matching_trades_and_when_online(self):
         ac = self.book().json()["code"]
         mixed = self.book(
-            items=[{"serviceId": "ac-service", "qty": 1}, {"serviceId": "tap-leak", "qty": 1}], expectedTotal=1001
+            items=[{"serviceId": "ac-service", "qty": 1}, {"serviceId": "tap-leak", "qty": 1}], expectedTotal=1058
         ).json()["code"]
         self.assertIn(ac, self.open_codes())
         self.assertNotIn(mixed, self.open_codes())
@@ -164,7 +160,7 @@ class PartnerTest(ApiTest):
         self.assertEqual(self.act(code, "rate", rating=4, tags=["Polite"]).json()["rating"], 4)
         e = self.p("get", "/earnings").json()
         self.assertEqual((e["today"], e["week"], e["allTime"], e["jobsDone"], e["rating"]), (491, 491, 491, 1, 4))
-        self.assertEqual((e["collected"], e["owedToFixora"]), (707, 707 - 491))
+        self.assertEqual((e["collected"], e["owedToFixora"]), (765, 765 - 491))
         self.assertEqual(sum(d["amount"] for d in e["days"]), 491)
 
     def test_uncollected_payment_stays_due(self):
@@ -210,17 +206,3 @@ class PartnerTest(ApiTest):
         self.assertEqual(self.act(code, "cancel").status_code, 200)
         self.assertEqual((self.mine(code)["status"], self.mine(code)["address"]), ("cancelled", None))
         self.assertEqual(self.job(code, "set-off").status_code, 409)
-
-
-class UpgradeTest(unittest.TestCase):
-    def test_new_columns_reach_an_old_database(self):
-        engine = create_engine("sqlite://")
-        Base.metadata.create_all(engine)
-        with engine.begin() as c:
-            c.execute(text("INSERT INTO users (phone, name, email, role, created_at) VALUES ('+911','','','customer','2026-01-01')"))
-            c.execute(text("ALTER TABLE bookings DROP COLUMN payout"))
-            c.execute(text("ALTER TABLE bookings DROP COLUMN code_locked_until"))
-        self.assertEqual(add_missing_columns(engine), ["bookings.payout", "bookings.code_locked_until"])
-        self.assertEqual(add_missing_columns(engine), [])
-        with engine.begin() as c:
-            self.assertEqual(c.execute(text("SELECT count(*) FROM users")).scalar(), 1)

@@ -52,7 +52,7 @@ export default function PartnerJob() {
         <Row style={{ gap: 11, alignItems: 'flex-start' }}>
           <Icon name="pin" size={17} color={C.muted} />
           <View style={{ flex: 1 }}>
-            <Text variant="smallStrong">{job.area}</Text>
+            <Text variant="smallStrong">{job.area}{job.distanceKm != null ? ` · about ${job.distanceKm} km away` : ''}</Text>
             <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>You'll see the full address and phone number when you accept.</Text>
           </View>
         </Row>

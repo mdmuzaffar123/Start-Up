@@ -9,7 +9,7 @@ import { Icon } from '@/components/Icon';
 import { useCatalog } from '@/store/catalog';
 import { isLoggedIn, useAuth } from '@/store/auth';
 import { initialsOf } from '@/store/profile';
-import { jobTitle, jobsToDo, usePartner, usePartnerRefresh, type MyJob, type OpenJob, type Partner } from '@/store/partner';
+import { jobTitle, jobsToDo, usePartner, usePartnerRefresh, useShareLocation, type MyJob, type OpenJob, type Partner } from '@/store/partner';
 import { notify } from '@/lib/dialog';
 import { formatSlot } from '@/lib/slots';
 import { inr } from '@/lib/money';
@@ -75,6 +75,7 @@ function Dashboard({ me }: { me: Partner }) {
   const { open, mine, earnings, error, setOnline } = usePartner();
   const categories = useCatalog((s) => s.categories);
   const [switching, setSwitching] = useState(false);
+  const locationProblem = useShareLocation(me.online);
   const [next, ...later] = jobsToDo(mine);
   const trades = me.trades.map((t) => categories.find((c) => c.slug === t)?.label ?? t).join(', ');
 
@@ -124,6 +125,10 @@ function Dashboard({ me }: { me: Partner }) {
           <View style={{ backgroundColor: C.warnSoft, borderRadius: radius.card, padding: 13 }}>
             <Text variant="small" color={C.warnInk}>{error}</Text>
           </View>
+        )}
+
+        {!!locationProblem && (
+          <Text variant="small" color={C.muted}>We can't sort jobs by distance: {locationProblem}</Text>
         )}
 
         <Pressable accessibilityLabel="View earnings" onPress={() => router.push('/partner/earnings')}>
@@ -197,7 +202,7 @@ function JobRow({ job, onPress }: { job: OpenJob; onPress: () => void }) {
       <View style={{ flex: 1 }}>
         <Text variant="smallStrong">{jobTitle(job.items)}</Text>
         <Text variant="caption" color={C.muted} style={{ marginTop: 3 }}>{formatSlot(job)}</Text>
-        <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>{job.area}</Text>
+        <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>{job.area}{job.distanceKm != null ? ` · ${job.distanceKm} km away` : ''}</Text>
       </View>
       <Text variant="price" style={{ fontSize: 15 }}>{inr(job.payout)}</Text>
       <Icon name="chevron" size={16} color={C.hint} />

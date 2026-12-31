@@ -66,7 +66,7 @@ export default function PartnerEarnings() {
                 {formatMoment(j.history.completed!)}{j.rating ? ` · ${j.rating}★` : ''}
               </Text>
             </View>
-            <Text variant="price" style={{ fontSize: 14 }}>{inr(j.payout)}</Text>
+            <Text variant="price" style={{ fontSize: 14 }}>{inr(j.payout + j.tip)}</Text>
           </Row>
         ))}
       </Card>

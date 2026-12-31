@@ -1,5 +1,4 @@
-"""JWT tokens and OTP helpers."""
-import random
+"""Login tokens (JWT)."""
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -22,7 +21,3 @@ def decode_token(token: str) -> str | None:
     except jwt.PyJWTError:
         return None
 
-
-def generate_otp() -> str:
-    """A 6-digit one-time code."""
-    return f"{random.randint(0, 999999):06d}"

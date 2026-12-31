@@ -11,20 +11,21 @@ home-services marketplace (like Urban Company). One codebase ships two experienc
 ## ✨ Features
 
 **Customer**
-- Animated splash screen, onboarding, phone number + **OTP** login, Google/Apple options
+- Animated splash screen, onboarding, phone number + **OTP** login
 - Location (use current / enter manually), admin-managed offers & category images on Home
 - Browse categories → service detail with package picker → **cart → slot → payment**
-- **Realistic payments:** UPI ID entry, card form, per-method offers & cashback
-- Live **booking tracking** with an animated rider on a map, chat + AI-assistant escalation
-- **Rating + tips + downloadable PDF invoice** after a job
-- **Fixora Wallet** (add money / withdraw), **Refer & Earn** (share to WhatsApp/SMS/etc.)
+- **Payments:** after the visit, online on Razorpay's page (cashback), or from the wallet; refunds on cancel
+- **Live tracking** of the professional on a real map, with distance and time
+- **Assistant** that answers from your own bookings, and passes the rest to the support team
+- **Rating, tips and downloadable PDF invoice** after a job
+- **Fixora Wallet** (add money, spend, refunds), **Fixora Plus**, **Refer & Earn** (share to WhatsApp/SMS/etc.)
 - **Saved services**, profile editing (photo/name/phone/email/address)
 - **Multi-language** (English + 22 Indian languages) applied across the app
 - Help & support, Terms of Service, Privacy Policy, rate-the-app
 
 **Partner (service professional)**
 - Worker registration/consent form with verification, dashboard with online toggle,
-  job requests, active job + start-OTP + checklist, earnings & payouts
+  job requests with distance, directions, active job + start-OTP + checklist, earnings
 
 ---
 
@@ -80,13 +81,13 @@ Then open the app:
 app/                       expo-router routes (file = screen)
   _layout.tsx              Root stack, font loading, animated splash, floating booking bar
   index.tsx                Onboarding
-  login.tsx                Phone number + social login
+  login.tsx                Phone number login
   otp.tsx                  OTP entry
   location.tsx             Set location
   (tabs)/                  Bottom-tab customer app
     index.tsx              Home
     bookings.tsx           My bookings
-    assistant.tsx          AI assistant (chat)
+    assistant.tsx          Assistant (chat)
     account.tsx            Account (profile, language, saved, support, legal)
     plus.tsx               Fixora Plus (routable, not a tab)
   category/[slug].tsx      Service list for a category
@@ -96,7 +97,8 @@ app/                       expo-router routes (file = screen)
   track.tsx                Live tracking + animated rider (resizable map)
   rate.tsx                 Rate, tip & download PDF invoice
   saved.tsx                Saved services
-  wallet.tsx               Wallet: add money / withdraw
+  pay.tsx                  Waits while the customer pays on Razorpay's page
+  wallet.tsx               Wallet: balance, add money, transactions
   refer.tsx                Refer & Earn
   language.tsx             Language picker (English + 22 Indian languages)
   terms.tsx / privacy.tsx  Legal
@@ -106,9 +108,10 @@ app/                       expo-router routes (file = screen)
 
 src/
   theme/tokens.ts          Colour, type, spacing, radius — single source of truth
-  components/              Icon, ui primitives, Screen scaffold, SplashScreen, ActiveBookingBar
+  components/              Icon, ui primitives, Screen scaffold, SplashScreen, ActiveBookingBar, LiveMap
   data/catalog.ts, offers.ts   Categories, services, packages, offers (swap for an API later)
-  store/                   zustand stores: cart, profile, booking, saved, i18n
+  store/                   zustand stores: cart, profile, booking, account, payment, messages, partner, …
+  lib/location.ts          GPS position, and turning it into an address
   lib/money.ts             ₹ formatting, GST & visit-fee constants
   lib/invoice.ts           PDF invoice (expo-print + expo-sharing)
 ```
@@ -121,6 +124,7 @@ src/
 - **zustand** for state · **react-native-svg** for all icons/illustrations/animations
 - `@expo-google-fonts` — **Space Grotesk** (headings/prices) + **Inter** (body)
 - `expo-print` + `expo-sharing` (PDF invoice) · `expo-image-picker` (profile photo)
+- `react-native-maps` + `expo-location` (tracking) · `expo-web-browser` (payment page)
 
 ---
 
@@ -128,11 +132,13 @@ src/
 
 - **Login, profile, addresses, catalog, bookings and the partner app** use the [backend](../fixora-backend/README.md). If it can't be
   reached, the app uses bundled catalog data and an offline demo login (booking needs a real login).
-- Everything else (wallet, notifications, offers, Plus) is still **local mock data**.
-- **Pricing** lives only in `computeBill()` (`src/store/cart.ts`) — change GST or the
-  Plus visit-fee waiver there.
-- **Admin-managed** content (offers, category images, referral amounts) is modelled in
-  data files, structured to swap for an admin API without touching screens.
+- Wallet, payments, Plus, referrals, notifications and support also use the backend. The offers on Home are in
+  `src/data/offers.ts`. The profile photo stays on the phone.
+- **Pricing** is decided by the server (`app/services/pricing.py`). `computeBill()` in `src/store/cart.ts` shows
+  the same total, so change both together.
+- **Maps** work in Expo Go without a key. The browser shows a drawn map instead. An Android build for the Play Store
+  needs a Google Maps key.
+- A professional's position is shared only while their app is open on the dashboard or the job.
 - i18n: core UI is translated; add keys/languages in `src/store/i18n.ts` (missing keys
   fall back to English).
 

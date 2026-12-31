@@ -2,50 +2,82 @@ import React, { useRef, useState } from 'react';
 import { View, TextInput, Pressable, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Text, Row } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { isLoggedIn } from '@/store/auth';
+import { useProfile } from '@/store/profile';
+import { activeBooking, bookingTitle, isChangeable, useBooking } from '@/store/booking';
+import type { Booking } from '@/lib/bookings';
+import { formatSlot } from '@/lib/slots';
+import { inr } from '@/lib/money';
 
-type Msg = { id: number; from: 'ai' | 'me'; text: string };
-
-const GREETING: Msg[] = [
-  { id: 1, from: 'ai', text: "Hi Aarav 👋 I'm the Fixora Assistant. I can track your booking, reschedule, start a refund, or connect you to a human. What do you need?" },
-];
+type Msg = { id: number; from: 'ai' | 'me' } & Reply;
 
 const CHIPS = ['Where is my professional?', 'Reschedule my booking', 'Refund status', 'Talk to a human'];
 
-// Canned, context-aware replies so the chat behaves realistically offline.
-function reply(input: string): string {
+const STATUS: Record<Booking['status'], string> = {
+  confirmed: "we're still finding a professional",
+  assigned: 'a professional has accepted it',
+  on_the_way: 'your professional is on the way',
+  in_progress: 'the work is under way',
+  completed: 'the job is complete',
+  cancelled: 'it was cancelled',
+};
+
+type Reply = { text: string; action?: { label: string; href: Href } };
+
+/** Answers from the customer's own bookings, by keyword. Anything else goes to the support team. */
+function reply(input: string): Reply {
   const q = input.toLowerCase();
-  if (q.includes('where') || q.includes('track') || q.includes('professional') || q.includes('pro'))
-    return "Rohit Kumar is on the way for your Deep cleaning (FIX-2A7K41) — about 12 minutes away. I'll alert you when he's at your gate. Want me to open live tracking?";
-  if (q.includes('reschedul') || q.includes('change') || q.includes('time'))
-    return "Sure. Your next slot is Wed 31 Dec, 11:00 AM. Reschedules are free until 2 hours before. Which day and time suit you better?";
-  if (q.includes('refund') || q.includes('money') || q.includes('cancel'))
-    return "Your refund of ₹899 for the cancelled pest-control slot was credited to your Fixora wallet on 19 Dec. Anything else about payments?";
-  if (q.includes('human') || q.includes('agent') || q.includes('call') || q.includes('support'))
-    return "Connecting you to a Fixora support agent now — average wait is under 60 seconds. You can keep this chat open while you wait.";
-  if (q.includes('not') && (q.includes('pick') || q.includes('answer') || q.includes('respond')))
-    return "Sorry Rohit isn't answering. I've pinged him and looped in our service centre. If he doesn't respond in 2 minutes we'll reassign a nearby pro at no extra cost. Want me to start a reassignment now?";
-  return "Got it — I've noted that. I can help with tracking, rescheduling, refunds, or a human agent. Could you tell me a bit more?";
+  const has = (...words: string[]) => words.some((w) => q.includes(w));
+  const bookings = useBooking.getState().bookings;
+  const support: Reply['action'] = { label: 'Message support', href: '/support' };
+
+  if (has('human', 'agent', 'support', 'complain', 'person')) return { text: 'Send our team a message and a person will reply in the app.', action: support };
+  if (!isLoggedIn()) return { text: 'Log in first, so I can look at your bookings.', action: { label: 'Log in', href: '/login' } };
+
+  const next = activeBooking(bookings);
+  if (has('refund', 'money back')) {
+    const refunded = bookings?.find((b) => b.paymentStatus === 'refunded');
+    return refunded
+      ? { text: `${inr(refunded.total)} for ${refunded.code} was refunded. ${refunded.paymentMethod === 'wallet' ? "It's in your Fixora wallet." : 'Banks usually take 5 to 7 working days.'}`, action: refunded.paymentMethod === 'wallet' ? { label: 'Open wallet', href: '/wallet' } : support }
+      : { text: "I can't see any refunds on your account. If you're expecting one, tell our team.", action: support };
+  }
+  if (has('reschedul', 'change', 'move', 'time', 'cancel')) {
+    if (!next) return { text: "You don't have an upcoming booking." };
+    if (!isChangeable(next)) return { text: `${next.code} can't be changed any more, because ${STATUS[next.status]}.`, action: support };
+    return { text: `${bookingTitle(next)} is on ${formatSlot(next)}. You can move or cancel it for free until your professional sets off.`, action: { label: 'My bookings', href: '/(tabs)/bookings' } };
+  }
+  if (has('where', 'track', 'professional', 'when', 'booking', 'late', 'status')) {
+    if (!next) return { text: "You don't have an upcoming booking.", action: { label: 'Browse services', href: '/(tabs)' } };
+    const eta = next.proLocation?.etaMinutes;
+    return {
+      text: `${bookingTitle(next)} (${next.code}, ${formatSlot(next)}): ${STATUS[next.status]}${eta ? `, about ${eta} min away` : ''}.${next.proPhone ? ` You can call ${next.proName} from the tracking screen.` : ''}`,
+      action: { label: 'Track', href: { pathname: '/track', params: { code: next.code } } },
+    };
+  }
+  if (has('pay', 'price', 'invoice', 'wallet')) return { text: 'You can pay online, from your wallet, or after the visit. Invoices are under your completed bookings.', action: { label: 'My bookings', href: '/(tabs)/bookings' } };
+  return { text: 'I can help with tracking, rescheduling, payments and refunds. For anything else, our team will help.', action: support };
 }
 
 export default function Assistant() {
-  const [msgs, setMsgs] = useState<Msg[]>(GREETING);
+  const name = useProfile((s) => s.name).split(' ')[0];
+  const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const send = (text: string) => {
+  const greeting: Msg = { id: 0, from: 'ai', text: `Hi${name ? ` ${name}` : ''} 👋 I can check your booking, help you move it, or look up a refund. What do you need?` };
+
+  const send = async (text: string) => {
     const t = text.trim();
     if (!t) return;
     const base = msgs.length;
     setMsgs((m) => [...m, { id: base + 1, from: 'me', text: t }]);
     setInput('');
-    setTimeout(() => {
-      setMsgs((m) => [...m, { id: base + 2, from: 'ai', text: reply(t) }]);
-      scroller.current?.scrollToEnd({ animated: true });
-    }, 450);
+    await useBooking.getState().refresh();
+    setMsgs((m) => [...m, { id: base + 2, from: 'ai', ...reply(t) }]);
     setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 60);
   };
 
@@ -60,17 +92,17 @@ export default function Assistant() {
           <Text variant="h3">Fixora Assistant</Text>
           <Row style={{ gap: 6, marginTop: 2 }}>
             <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: C.success }} />
-            <Text variant="caption" color={C.muted}>AI · replies instantly, 24×7</Text>
+            <Text variant="caption" color={C.muted}>Automatic replies, any time</Text>
           </Row>
         </View>
-        <Pressable accessibilityLabel="Call support" onPress={() => router.push('/support')} style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: C.sunken, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityLabel="Message support" onPress={() => router.push('/support')} style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: C.sunken, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="headset" size={20} color={C.brandDark} />
         </Pressable>
       </Row>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={8}>
         <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: 10 }} showsVerticalScrollIndicator={false}>
-          {msgs.map((m) => (
+          {[greeting, ...msgs].map((m) => (
             <View
               key={m.id}
               style={{
@@ -87,10 +119,15 @@ export default function Assistant() {
               }}
             >
               <Text variant="body" color={m.from === 'me' ? C.surface : C.ink}>{m.text}</Text>
+              {m.action && (
+                <Pressable accessibilityRole="button" onPress={() => router.push(m.action!.href)} style={{ marginTop: 9 }}>
+                  <Text variant="smallStrong" color={C.brandDark}>{m.action.label} →</Text>
+                </Pressable>
+              )}
             </View>
           ))}
 
-          {msgs.length <= 1 && (
+          {msgs.length === 0 && (
             <View style={{ gap: 8, marginTop: 6 }}>
               {CHIPS.map((c) => (
                 <Pressable key={c} onPress={() => send(c)} style={{ alignSelf: 'flex-start', borderWidth: 1.5, borderColor: C.brandEdge, backgroundColor: C.brandTint, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9 }}>
@@ -104,7 +141,7 @@ export default function Assistant() {
             <Icon name="headset" size={20} color={C.accentInk} />
             <View style={{ flex: 1 }}>
               <Text variant="smallStrong">Prefer a human?</Text>
-              <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>Connect to the Fixora service centre</Text>
+              <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>Message the Fixora team</Text>
             </View>
             <Icon name="chevron" size={16} color={C.hint} />
           </Pressable>

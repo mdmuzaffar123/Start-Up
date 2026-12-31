@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { create } from 'zustand';
 import { useFocusEffect } from 'expo-router';
 import { request } from '@/lib/client';
+import { currentPoint } from '@/lib/location';
 import type { BookingItem, BookingStatus } from '@/lib/bookings';
 import type { Slot } from '@/lib/slots';
 import { asUser, isLoggedIn, useAuth } from '@/store/auth';
@@ -22,18 +23,21 @@ export type Registration = Pick<Partner, 'name' | 'trades' | 'experienceYears' |
 };
 
 /** A job anyone can take: no customer details yet. */
-export type OpenJob = Slot & { code: string; area: string; items: BookingItem[]; payout: number };
+export type OpenJob = Slot & { code: string; area: string; items: BookingItem[]; payout: number; distanceKm: number | null };
 
 export type MyJob = OpenJob & {
   status: BookingStatus;
   history: Partial<Record<BookingStatus, string>>;
   total: number;
-  paymentStatus: 'due' | 'collected';
+  paymentStatus: 'due' | 'paid' | 'collected' | 'refunded';
+  tip: number;
   rating: number | null;
-  /** These three are null once the job is over. */
+  /** These are null once the job is over. */
   customerName: string | null;
   customerPhone: string | null;
   address: string | null;
+  lat: number | null;
+  lng: number | null;
 };
 
 export type Earnings = {
@@ -130,6 +134,43 @@ export function usePartnerRefresh() {
       return () => clearInterval(id);
     }, [])
   );
+}
+
+const SHARE_MS = 20000;
+
+/**
+ * Send this phone's position while a partner screen is in front and `on` is true.
+ * Returns why it isn't working, if it isn't. (With the app in the background,
+ * sharing pauses: that needs a store build of the app, not Expo Go.)
+ */
+export function useShareLocation(on: boolean): string | null {
+  const [problem, setProblem] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!on) return;
+      let stop = false;
+      let sent = false;
+      let timer: ReturnType<typeof setTimeout>;
+      const send = async () => {
+        try {
+          await post('/location', await currentPoint());
+          if (!stop) setProblem(null);
+          // Jobs can only show how far away they are once we know where the worker is.
+          if (!sent) usePartner.getState().refresh();
+          sent = true;
+        } catch (e) {
+          if (!stop) setProblem((e as Error).message);
+        }
+        if (!stop) timer = setTimeout(send, SHARE_MS);
+      };
+      send();
+      return () => {
+        stop = true;
+        clearTimeout(timer);
+      };
+    }, [on])
+  );
+  return on ? problem : null;
 }
 
 export const jobTitle = (items: BookingItem[]) =>

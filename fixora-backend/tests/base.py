@@ -5,13 +5,19 @@ import unittest
 from datetime import datetime, timedelta
 
 _tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp.name}/test.db"
+# Set TEST_DATABASE_URL to an empty PostgreSQL database to run the same tests there.
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_tmp.name}/test.db"
 os.environ["ENV"] = "dev"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.core.database import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.slots import IST  # noqa: E402
+
+# If something opened the database before the lines above, it is the real one. Never test on that.
+if engine.url.database != f"{_tmp.name}/test.db" and "TEST_DATABASE_URL" not in os.environ:
+    raise SystemExit("The tests would run on your own database, so they stopped.")
 
 TOMORROW = (datetime.now(IST).date() + timedelta(days=1)).isoformat()
 ADDRESS = {"label": "Home", "line": "Flat 12, Rose Apartments", "area": "Sector 62, Noida", "pincode": "201309"}
@@ -43,12 +49,25 @@ class ApiTest(unittest.TestCase):
         self.address_ids[auth["Authorization"]] = saved.json()["id"]
         return auth
 
+    def pay_demo(self, auth=None, **body):
+        """Pay on the development payment page, as a customer would."""
+        r = self.client.post("/payments", json=body, headers=auth or self.auth)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.client.post(r.json()["url"].removeprefix("http://testserver"))
+        return self.client.post(f"/payments/{r.json()['ref']}/check", headers=auth or self.auth).json()
+
+    def account(self, auth=None):
+        return self.client.get("/account", headers=auth or self.auth).json()
+
+    def notes(self, auth=None):
+        return [n["title"] for n in self.client.get("/notifications", headers=auth or self.auth).json()]
+
     def body(self, auth=None, **changes):
         return {
             "items": [{"serviceId": "ac-service", "qty": 1}],
             "date": TOMORROW, "time": "11:00",
             "contactName": "Asha", "addressId": self.address_ids[(auth or self.auth)["Authorization"]],
-            "paymentMethod": "later", "expectedTotal": 707, "clientRef": next(_refs),
+            "paymentMethod": "later", "expectedTotal": 765, "clientRef": next(_refs),
         } | changes
 
     def book(self, auth=None, **changes):

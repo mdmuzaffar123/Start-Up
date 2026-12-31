@@ -38,6 +38,11 @@ class CompleteIn(CamelModel):
     payment_collected: bool
 
 
+class LocationIn(CamelModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
 class OpenJobOut(CamelModel):
     code: str
     date: date_
@@ -45,6 +50,7 @@ class OpenJobOut(CamelModel):
     area: str
     items: list[BookingItemOut]
     payout: int
+    distance_km: int | None = None  # rounded, so it doesn't give away the exact address
 
 
 class MyJobOut(OpenJobOut):
@@ -52,11 +58,14 @@ class MyJobOut(OpenJobOut):
     history: dict[str, str]
     total: int  # what the customer pays
     payment_status: str
+    tip: int
     rating: int | None
     # Only while the job is on; null once it is finished or cancelled.
     customer_name: str | None = None
     customer_phone: str | None = None
     address: str | None = None
+    lat: float | None = None
+    lng: float | None = None
 
 
 class JobsOut(CamelModel):
@@ -70,7 +79,7 @@ class DayEarning(CamelModel):
 
 
 class EarningsOut(CamelModel):
-    today: int
+    today: int  # earnings include tips
     week: int
     week_jobs: int
     days: list[DayEarning]  # Monday to Sunday of this week
