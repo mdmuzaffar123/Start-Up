@@ -6,6 +6,7 @@ import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Field } from '@/components/Field';
+import { Checkbox } from '@/components/Checkbox';
 import { useCatalog } from '@/store/catalog';
 import { isLoggedIn } from '@/store/auth';
 import { useProfile } from '@/store/profile';
@@ -26,19 +27,20 @@ export default function Register() {
   const [aadhaar, setAadhaar] = useState('');
   const [trades, setTrades] = useState<string[]>([]);
   const [policeConsent, setPoliceConsent] = useState(false);
-  const [privacy, setPrivacy] = useState(false);
+  const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const toggleTrade = (slug: string) =>
     setTrades((t) => (t.includes(slug) ? t.filter((x) => x !== slug) : [...t, slug]));
 
   const canSubmit =
+    !!profile.phone &&
     name.trim().length > 2 &&
     trades.length > 0 &&
     /^[1-9]\d{5}$/.test(pincode) &&
     aadhaar.length === 4 &&
     policeConsent &&
-    privacy;
+    terms;
 
   if (!isLoggedIn()) return <Redirect href="/partner" />;
 
@@ -63,7 +65,7 @@ export default function Register() {
   return (
     <Screen
       edges={['top']}
-      header={<Header title="Join as a professional" onBack={() => router.replace('/(tabs)')} />}
+      header={<Header title="Register as a professional" step="Last step" onBack={() => router.replace('/(tabs)')} />}
       footer={
         <Button title={busy ? 'Sending…' : 'Register'} full disabled={!canSubmit || busy} onPress={submit} />
       }
@@ -73,9 +75,9 @@ export default function Register() {
           <Icon name="shield" size={20} color={C.surface} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" color={C.surface}>Every Fixora pro is verified</Text>
+          <Text variant="bodyStrong" color={C.surface}>You aren't registered yet</Text>
           <Text variant="caption" color={C.brandMint} style={{ marginTop: 2 }}>
-            ID, police and skill checks keep customers and genuine workers safe.
+            Fill this in once. We check every professional, to keep customers and workers safe.
           </Text>
         </View>
       </View>
@@ -83,7 +85,11 @@ export default function Register() {
       <Card raised style={{ margin: space.lg, marginBottom: 12 }}>
         <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>Your details</Text>
         <Field label="Full name (as on ID)" value={name} onChange={setName} placeholder="Rohit Kumar" />
-        <Field label="Mobile number" value={profile.phone} onChange={() => {}} editable={false} />
+        {profile.phone ? (
+          <Field label="Mobile number" value={profile.phone} onChange={() => {}} editable={false} />
+        ) : (
+          <Button title="Add your mobile number" kind="secondary" full style={{ marginBottom: 16 }} onPress={() => router.push({ pathname: '/login', params: { link: 'phone' } })} />
+        )}
         <Field label="Years of experience" value={exp} onChange={(t) => setExp(t.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="6" keyboardType="number-pad" last />
       </Card>
 
@@ -113,34 +119,22 @@ export default function Register() {
       </Card>
 
       <Card raised style={{ marginHorizontal: space.lg, marginBottom: 8 }}>
-        <Checkbox
-          checked={policeConsent}
-          onToggle={() => setPoliceConsent((v) => !v)}
-          label="I agree to a police and background verification before my first job."
-        />
+        <Text variant="overline" color={C.muted} style={{ marginBottom: 14 }}>Your agreement</Text>
+        <Checkbox checked={policeConsent} onToggle={() => setPoliceConsent((v) => !v)} label="Agree to a background check">
+          I agree to a police and background check before my first job.
+        </Checkbox>
         <View style={{ height: 14 }} />
-        <Checkbox
-          checked={privacy}
-          onToggle={() => setPrivacy((v) => !v)}
-          label="I accept Fixora's Privacy Policy, Terms of Service and Partner Code of Conduct."
-          strong
-        />
+        <Checkbox checked={terms} onToggle={() => setTerms((v) => !v)} label="Agree to the terms and conditions">
+          I have read and agree to the{' '}
+          <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push({ pathname: '/terms', params: { for: 'professionals' } })}>Terms and Conditions for professionals</Text>
+          {' '}and the{' '}
+          <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
+        </Checkbox>
       </Card>
 
       <Text variant="caption" color={C.faint} style={{ paddingHorizontal: space.xxl, textAlign: 'center' }}>
         You'll see jobs in this app once you're approved.
       </Text>
     </Screen>
-  );
-}
-
-function Checkbox({ checked, onToggle, label, strong }: { checked: boolean; onToggle: () => void; label: string; strong?: boolean }) {
-  return (
-    <Pressable onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-      <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: checked ? C.brand : '#C3CAC3', backgroundColor: checked ? C.brand : C.surface, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
-        {checked && <Icon name="check" size={13} color={C.surface} strokeWidth={3} />}
-      </View>
-      <Text variant="small" color={strong ? C.ink : C.ink2} style={{ flex: 1, fontFamily: strong ? 'Inter_500Medium' : 'Inter_400Regular' }}>{label}</Text>
-    </Pressable>
   );
 }

@@ -7,9 +7,9 @@ export class ApiError extends Error {
   }
 }
 
-/** A request as the logged-in user. Throws ApiError with a message fit to show. */
+/** A request as the logged-in user, or as nobody (null). Throws ApiError with a message fit to show. */
 export async function request<T>(
-  token: string,
+  token: string | null,
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   path: string,
   body?: object
@@ -19,7 +19,7 @@ export async function request<T>(
   try {
     const res = await fetch(API_URL + path, {
       method,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
       body: body && JSON.stringify(body),
       signal: ctrl.signal,
     });

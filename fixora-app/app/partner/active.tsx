@@ -32,7 +32,7 @@ export default function PartnerActive() {
 }
 
 function ActiveJob({ job }: { job: MyJob }) {
-  const { release, setOff, start, complete } = usePartner();
+  const { release, setOff, start, complete, rateCustomer } = usePartner();
   const serviceById = useCatalog((s) => s.serviceById);
   const [busy, setBusy] = useState(false);
   const [startCode, setStartCode] = useState('');
@@ -161,6 +161,20 @@ function ActiveJob({ job }: { job: MyJob }) {
               </Pressable>
             );
           })}
+        </Card>
+      )}
+
+      {job.status === 'completed' && (
+        <Card raised>
+          <Text variant="h3">{job.customerRating ? 'Your rating of the customer' : 'How was the customer?'}</Text>
+          <Text variant="small" color={C.muted} style={{ marginTop: 3, marginBottom: 12 }}>They see only their average, never who gave what.</Text>
+          <Row style={{ gap: 6 }}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Rate customer ${n} of 5`} disabled={busy || !!job.customerRating} hitSlop={4} onPress={() => run(() => rateCustomer(job.code, n), "Couldn't save the rating")} style={{ padding: 4 }}>
+                <Icon name="star" size={30} color={n <= (job.customerRating ?? 0) ? C.warn : C.borderStrong} filled />
+              </Pressable>
+            ))}
+          </Row>
         </Card>
       )}
 

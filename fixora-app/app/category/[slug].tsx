@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, Pressable, ScrollView } from 'react-native';
+import { View, Pressable, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { color as C, radius, space } from '@/theme/tokens';
+import { color as C, radius } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
-import { Text, Card, Row, Button } from '@/components/ui';
+import { Text, Row } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { ServiceRow } from '@/components/Service';
+import { servicePhoto } from '@/data/photos';
 import { useCatalog } from '@/store/catalog';
 import { useCart, computeBill } from '@/store/cart';
 import { useIsPlus } from '@/store/account';
@@ -15,9 +17,9 @@ export default function Category() {
   const categories = useCatalog((s) => s.categories);
   const services = useCatalog((s) => s.services);
   const cat = categories.find((c) => c.slug === slug) ?? categories[0];
-  const inCat = services.filter((s) => s.categorySlug === cat.slug);
-  const list = inCat.length ? inCat : services.filter((s) => s.categorySlug === 'cleaning');
-  const { lines, coupon, add } = useCart();
+  const list = services.filter((s) => s.categorySlug === cat.slug);
+  const photo = list[0] && servicePhoto(list[0].id);
+  const { lines, coupon } = useCart();
   const isPlus = useIsPlus();
   const bill = computeBill(lines, coupon, isPlus);
 
@@ -40,38 +42,9 @@ export default function Category() {
         ) : undefined
       }
     >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, paddingVertical: 14, gap: 8 }}>
-        {['All 14', 'Full home', 'Bathroom', 'Sofa & carpet', 'Kitchen'].map((p, i) => (
-          <View key={p} style={{ borderWidth: 1, borderColor: i === 0 ? C.brandDark : C.borderStrong, backgroundColor: i === 0 ? C.brandDark : C.surface, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 }}>
-            <Text variant="small" color={i === 0 ? C.surface : C.ink2} style={{ fontFamily: i === 0 ? 'Inter_600SemiBold' : 'Inter_500Medium' }}>{p}</Text>
-          </View>
-        ))}
-      </ScrollView>
-
-      {list.map((s) => (
-        <View key={s.id} style={{ flexDirection: 'row', gap: 13, paddingHorizontal: space.screen, paddingVertical: 16, backgroundColor: C.surface, borderBottomWidth: 1, borderColor: C.hairline }}>
-          <View style={{ width: 62, height: 62, borderRadius: radius.card, backgroundColor: C.tint[s.tint].bg, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={s.icon} size={28} color={C.tint[s.tint].fg} strokeWidth={1.5} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong">{s.name}</Text>
-            <Row style={{ gap: 5, marginTop: 4 }}>
-              <Icon name="star" size={11} color={C.warn} filled />
-              <Text variant="small" style={{ fontFamily: 'Inter_600SemiBold' }}>{s.rating.toFixed(2)}</Text>
-              <Text variant="small" color={C.faint}>({s.reviews})</Text>
-            </Row>
-            <Text variant="small" color={C.muted} style={{ marginTop: 4 }}>{s.meta}</Text>
-            <Row style={{ gap: 8, marginTop: 8 }}>
-              <Text variant="price" style={{ fontSize: 16 }}>{inr(s.price)}</Text>
-              {!!s.strike && <Text variant="small" color={C.faint} style={{ textDecorationLine: 'line-through' }}>{inr(s.strike)}</Text>}
-            </Row>
-            <Pressable onPress={() => router.push(`/service/${s.id}`)}><Text variant="smallStrong" color={C.brandDark} style={{ marginTop: 8 }}>View details</Text></Pressable>
-          </View>
-          <Pressable onPress={() => add(s.id)} style={{ borderWidth: 1.5, borderColor: C.brand, borderRadius: 9, height: 34, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }}>
-            <Text variant="smallStrong" color={C.brand}>Add</Text>
-          </Pressable>
-        </View>
-      ))}
+      {!!photo && <Image source={photo} style={{ width: '100%', height: 170 }} resizeMode="cover" accessible={false} />}
+      {list.map((s) => <ServiceRow key={s.id} service={s} />)}
+      {list.length === 0 && <Text variant="body" center color={C.muted} style={{ padding: 40 }}>No services here yet. Please check back soon.</Text>}
     </Screen>
   );
 }

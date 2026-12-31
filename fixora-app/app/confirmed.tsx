@@ -5,6 +5,7 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen } from '@/components/Screen';
 import { Text, Card, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { SuccessTick } from '@/components/SuccessTick';
 import { paymentLine, useBooking } from '@/store/booking';
 import { formatSlot } from '@/lib/slots';
 import { inr } from '@/lib/money';
@@ -39,9 +40,7 @@ export default function Confirmed() {
       }
     >
       <View style={{ backgroundColor: C.brandDark, paddingHorizontal: space.xxl, paddingVertical: 36, alignItems: 'center', marginBottom: 14 }}>
-        <View style={{ width: 72, height: 72, borderRadius: radius.pill, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
-          <Icon name="check" size={34} color={C.surface} strokeWidth={2.4} />
-        </View>
+        <View style={{ marginBottom: 18 }}><SuccessTick size={72} bg={C.brand} /></View>
         <Text variant="h1" color={C.surface} center>Booking confirmed</Text>
         <Text variant="small" center color={C.brandMint} style={{ marginTop: 7 }}>
           We're matching a verified professional near you.

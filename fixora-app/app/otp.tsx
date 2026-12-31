@@ -1,32 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { View, Pressable } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Button, Row } from '@/components/ui';
 import { useAuth } from '@/store/auth';
+import { contactText, linkContact, requestOtp, verifyOtp } from '@/lib/auth';
 import { ApiError } from '@/lib/client';
-import { formatPhone, requestOtp, verifyOtp } from '@/lib/auth';
+import { afterLogin, type LoginParams } from '@/lib/afterLogin';
+import { Agreement } from '@/components/Agreement';
 
 /** The server's limit between codes. */
 const RESEND_SECONDS = 30;
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'];
 
-/** Where to go after login. `next` comes from the link that opened the login screen. */
-function goOn(next?: string) {
-  if (next === 'partner') router.replace('/partner');
-  else if (next === 'checkout') router.replace('/checkout');
-  else router.replace({ pathname: '/location', params: { next: 'home' } });
-}
+const SENT = { whatsapp: 'We sent a 6-digit code on WhatsApp to ', sms: 'We sent a 6-digit code by SMS to ', email: 'We emailed a 6-digit code to ', screen: 'Enter the 6-digit code for ' };
 
 export default function Otp() {
-  const { next } = useLocalSearchParams<{ next?: string }>();
-  const { phone, sent, offline } = useAuth();
+  const params = useLocalSearchParams<LoginParams>();
+  const { to, sent, offline } = useAuth();
   const devCode = sent?.devCode;
   const [otp, setOtp] = useState(devCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [taken, setTaken] = useState(false); // this number or email has its own account: the code can't be used again
   const full = otp.length === 6;
   const [wait, setWait] = useState(RESEND_SECONDS);
   useEffect(() => {
@@ -37,20 +35,20 @@ export default function Otp() {
 
   const resend = async (useSms = false) => {
     setError(null);
+    setTaken(false);
     setWait(RESEND_SECONDS);
     setOtp(''); // the old code stops working
     try {
-      const fresh = await requestOtp(phone, useSms);
-      useAuth.getState().setPending(phone, fresh);
+      const fresh = await requestOtp(to!, useSms);
+      useAuth.getState().setPending(to!, fresh);
       setOtp(fresh.devCode ?? '');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't reach Fixora. Check your connection and try again.");
+      setError((e as Error).message);
     }
   };
 
-  const display = formatPhone(phone);
-
   const press = (k: string) => {
+    if (taken) return;
     setError(null);
     if (k === '<') setOtp((o) => o.slice(0, -1));
     else if (k && otp.length < 6) setOtp((o) => o + k);
@@ -59,41 +57,51 @@ export default function Otp() {
   const onVerify = async () => {
     setError(null);
     if (offline) {
-      useAuth.getState().setSession('offline', { id: 0, phone, name: '', email: '', role: 'customer' });
-      goOn(next);
+      const phone = 'phone' in to! ? to.phone : '';
+      useAuth.getState().setSession('offline', { id: 0, phone, login_email: '', name: '', email: '', role: 'customer' });
+      afterLogin(params);
       return;
     }
     setBusy(true);
     try {
-      const { token, user } = await verifyOtp(phone, otp);
-      useAuth.getState().setSession(token, user);
-      goOn(next);
+      const { token: current, setSession } = useAuth.getState();
+      if (params.link) setSession(current!, await linkContact(current!, to!, otp));
+      else {
+        const { token, user } = await verifyOtp(to!, otp);
+        setSession(token, user);
+      }
+      afterLogin(params);
     } catch (e) {
       setError((e as Error).message || 'Invalid code');
+      setTaken(e instanceof ApiError && e.status === 409);
       setBusy(false);
     }
   };
+
+  if (!to) return <Redirect href="/login" />;
 
   return (
     <Screen
       scroll={false}
       bg={C.ground}
-      header={<Header title="" step="Step 2 of 2" />}
+      header={<Header title="" step={params.joining ? 'Step 2 of 3' : undefined} />}
       footer={
         <View>
-          <Button title={busy ? 'Verifying…' : 'Verify & continue'} full disabled={!full || busy} onPress={onVerify} />
-          <Text variant="caption" center color={C.faint} style={{ marginTop: 14 }}>
-            By continuing you agree to Fixora's Terms and Privacy Policy.
-          </Text>
+          {taken ? (
+            <Button title={'phone' in to ? 'Use a different number' : 'Use a different email'} full onPress={() => router.back()} />
+          ) : (
+            <Button title={busy ? 'Verifying…' : 'Verify & continue'} full disabled={!full || busy} onPress={onVerify} />
+          )}
+          {!params.link && <View style={{ marginTop: 14 }}><Agreement /></View>}
         </View>
       }
     >
       <View style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>
-          <Text variant="h1" style={{ marginBottom: 8 }}>Verify your number</Text>
+          <Text variant="h1" style={{ marginBottom: 8 }}>{'phone' in to ? 'Verify your number' : 'Check your email'}</Text>
           <Text variant="body" color={C.muted}>
-            {sent?.channel === 'whatsapp' ? 'We sent a 6-digit code on WhatsApp to ' : sent?.channel === 'sms' ? 'We sent a 6-digit code by SMS to ' : 'Enter the 6-digit code for '}
-            <Text variant="bodyStrong">{display}</Text> ·{' '}
+            {SENT[sent?.channel ?? 'screen']}
+            <Text variant="bodyStrong">{contactText(to)}</Text> ·{' '}
             <Text variant="bodyStrong" color={C.brandDark} onPress={() => router.back()}>Change</Text>
           </Text>
         </View>
@@ -136,7 +144,7 @@ export default function Otp() {
           <Text variant="small" color={C.danger} style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>{error}</Text>
         ) : devCode ? (
           <Text variant="small" color={C.muted} style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>
-            Dev mode — your code is <Text variant="smallStrong" color={C.brandDark}>{devCode}</Text>
+            Test mode: your code is <Text variant="smallStrong" color={C.brandDark}>{devCode}</Text>
           </Text>
         ) : offline ? (
           <Text variant="small" color={C.muted} style={{ paddingHorizontal: space.screen, paddingTop: 10 }}>

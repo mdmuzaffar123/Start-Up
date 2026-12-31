@@ -1,6 +1,5 @@
-"""Wallet, membership, referrals, notifications and support for the logged-in user."""
+"""Wallet, gift cards, membership, referrals, notifications, support, settings and closing the account."""
 import secrets
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select, update
@@ -8,17 +7,21 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
+from app.core.config import settings
 from app.models.booking import Booking
+from app.models.gift import GiftCard
 from app.models.message import Notification, Ticket
 from app.models.payment import WalletEntry
 from app.models.user import User
-from app.schemas.payment import AccountOut, NotificationOut, PlanOut, ReferralIn, ReferralOut, TicketIn, TicketOut
-from app.services import payments, wallet
+from app.schemas.payment import (
+    AccountOut, DeleteIn, GiftCardOut, NotificationOut, PlanOut, RedeemIn, RedeemOut, ReferralIn, ReferralOut, SettingsIn, TicketIn, TicketOut,
+)
+from app.services import closing, gifts, payments, wallet
+from app.services.support import open_ticket
 
 router = APIRouter(tags=["account"])
 
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-MAX_OPEN_TICKETS = 10
 
 
 def _bad(message: str) -> HTTPException:
@@ -45,6 +48,9 @@ def _account(db: Session, user: User) -> AccountOut:
     friends = select(func.count()).select_from(User).where(User.referred_by == user.id)
     rewarded = db.scalar(friends.where(User.referral_rewarded)) + (1 if user.referral_rewarded else 0)
     entries = select(WalletEntry).where(WalletEntry.user_id == user.id).order_by(WalletEntry.id.desc()).limit(50)
+    rating, ratings = db.execute(
+        select(func.avg(Booking.customer_rating), func.count(Booking.customer_rating)).where(Booking.user_id == user.id)
+    ).one()
     return AccountOut(
         wallet=user.wallet,
         entries=db.scalars(entries).all(),
@@ -61,6 +67,10 @@ def _account(db: Session, user: User) -> AccountOut:
         online_payments=payments.provider() is not None,
         test_payments=payments.is_test_mode(),
         online_cashback=wallet.ONLINE_CASHBACK,
+        gift_cards=payments.is_test_mode() or settings.GIFT_CARDS,
+        offers_off=user.offers_off,
+        customer_rating=round(float(rating), 1) if ratings else None,
+        customer_ratings=ratings,
     )
 
 
@@ -106,14 +116,34 @@ def my_tickets(user: User = Depends(get_current_user), db: Session = Depends(get
 
 @router.post("/support", response_model=TicketOut, status_code=status.HTTP_201_CREATED)
 def new_ticket(body: TicketIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    waiting = select(func.count()).select_from(Ticket).where(Ticket.user_id == user.id, Ticket.status == "open")
-    if db.scalar(waiting) >= MAX_OPEN_TICKETS:
-        raise _bad("You have several requests waiting already. We'll answer those first.")
-    if body.booking_code:
-        mine = select(Booking.id).where(Booking.code == body.booking_code, (Booking.user_id == user.id) | (Booking.partner_id == user.id))
-        if not db.scalars(mine).first():
-            raise _bad("Booking not found")
-    ticket = Ticket(user_id=user.id, created_at=datetime.now(timezone.utc), **body.model_dump())
-    db.add(ticket)
+    return open_ticket(db, user, **body.model_dump())
+
+
+@router.get("/gift-cards", response_model=list[GiftCardOut])
+def my_gift_cards(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The ones this person bought."""
+    mine = select(GiftCard).where(GiftCard.buyer_id == user.id, GiftCard.status != "unpaid")
+    return db.scalars(mine.order_by(GiftCard.id.desc()).limit(50)).all()
+
+
+@router.post("/gift-cards/redeem", response_model=RedeemOut)
+def redeem_gift_card(body: RedeemIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return RedeemOut(amount=gifts.redeem(db, user, body.code))
+
+
+@router.patch("/account/settings", response_model=AccountOut)
+def change_settings(body: SettingsIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    user.offers_off = sorted(set(body.offers_off))
     db.commit()
-    return ticket
+    return _account(db, user)
+
+
+@router.get("/account/data")
+def my_data(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Everything we hold about this person, for them to keep."""
+    return closing.everything_about(db, user)
+
+
+@router.post("/account/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(body: DeleteIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    closing.delete_account(db, user)

@@ -5,7 +5,7 @@ An India-first home-services marketplace: book cleaning, plumbing, AC repair, sa
 | Folder | What it is | Docs |
 | --- | --- | --- |
 | [`fixora-app/`](fixora-app/) | Customer + partner mobile app (Expo, React Native, TypeScript) | [App README](fixora-app/README.md) |
-| [`fixora-backend/`](fixora-backend/) | API: login, catalog, bookings, payments, wallet, tracking, the partner app and an admin page (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
+| [`fixora-backend/`](fixora-backend/) | API: login, catalog, bookings, payments, wallet, tracking, the assistant, the partner app and an admin page (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
 
 ## Run both locally
 
@@ -42,7 +42,7 @@ finds the backend on port 8000 of the computer running Expo. To use a different 
 set `EXPO_PUBLIC_API_URL` before `npm start`.
 
 Everything works with no accounts or keys: the OTP screen shows the code for you, and online
-payments use a pretend page. To connect WhatsApp, SMS and Razorpay's test mode, see
+payments use a pretend page. To connect WhatsApp, SMS, email, Google and Razorpay's test mode, see
 [Free accounts](fixora-backend/README.md#free-accounts).
 
 ## Put the backend online

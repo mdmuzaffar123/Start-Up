@@ -8,19 +8,17 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.api.routes.addresses import own_address
-from app.models.booking import CANCELLED, CHANGEABLE, Booking, BookingItem
+from app.models.booking import CANCELLED, Booking, BookingItem
 from app.models.catalog import Service
 from app.models.user import User
 from app.schemas.booking import BookingIn, BookingItemIn, BookingOut, RatingIn, SlotIn
-from app.services import payments, wallet
-from app.services.jobs import change, stamp, unassigned
+from app.services import bookings, payments, wallet
+from app.services.jobs import stamp
 from app.services.notify import notify
 from app.services.pricing import FIRST_BOOKING_COUPON, compute_bill, partner_payout
-from app.services.slots import is_bookable
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
-NO_CHANGES = "This booking can't be changed any more"
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0/O, 1/I/L: codes get read out on calls
 
 
@@ -40,11 +38,6 @@ def _own_booking(code: str, user: User = Depends(get_current_user), db: Session 
     return booking
 
 
-def _check_slot(slot: SlotIn) -> None:
-    if not is_bookable(slot.date, slot.time):
-        raise _bad("That time is no longer available. Please pick another slot.")
-
-
 def _priced_item(line: BookingItemIn, db: Session) -> BookingItem:
     service = db.get(Service, line.service_id)
     if not service:
@@ -62,11 +55,6 @@ def _by_client_ref(db: Session, user: User, ref: str) -> Booking | None:
     return db.scalars(select(Booking).where(Booking.user_id == user.id, Booking.client_ref == ref)).first()
 
 
-def _tell_worker(db: Session, booking: Booking, title: str, body: str) -> None:
-    if booking.partner_id:  # as it was before this change
-        notify(db, booking.partner_id, title, body, "/partner")
-
-
 def _new_code(db: Session) -> str:
     while True:
         code = "FIX-" + "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
@@ -79,7 +67,9 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
     if already := _by_client_ref(db, user, body.client_ref):
         return already
 
-    _check_slot(body)
+    if not user.phone:
+        raise _bad("Add your mobile number first, so the professional can reach you")
+    bookings.check_slot(body.date, body.time)
     address = own_address(db, user, body.address_id)
     items = [_priced_item(line, db) for line in body.items]
 
@@ -155,30 +145,12 @@ def get_booking(booking: Booking = Depends(_own_booking)):
 
 @router.post("/{code}/cancel", response_model=BookingOut)
 def cancel_booking(booking: Booking = Depends(_own_booking), db: Session = Depends(get_db)):
-    """Anything already paid goes back to the customer."""
-    refund = None
-
-    def also():
-        nonlocal refund
-        refund = payments.refund_booking(db, booking.id)
-        _tell_worker(db, booking, "Job cancelled", f"The customer cancelled {booking.code}.")
-
-    change(
-        db, booking, CHANGEABLE, NO_CHANGES, also=also, status=CANCELLED, history=stamp(booking.history, CANCELLED)
-    )
-    payments.send_refund(db, refund)
-    return booking
+    return bookings.cancel(db, booking)
 
 
 @router.post("/{code}/reschedule", response_model=BookingOut)
 def reschedule_booking(body: SlotIn, booking: Booking = Depends(_own_booking), db: Session = Depends(get_db)):
-    """A worker agreed to the old time, not the new one, so the job goes back to the open list."""
-    _check_slot(body)
-    return change(
-        db, booking, CHANGEABLE, NO_CHANGES,
-        also=lambda: _tell_worker(db, booking, "Job moved", f"The customer moved {booking.code}, so it's back on the open list."),
-        date=body.date, time=body.time, **unassigned(booking.history),
-    )
+    return bookings.reschedule(db, booking, body.date, body.time)
 
 
 @router.post("/{code}/rate", response_model=BookingOut)

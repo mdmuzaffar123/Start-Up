@@ -9,14 +9,15 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_db, public_url
+from app.api.pages import page
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.booking import CANCELLED, Booking
 from app.models.payment import Payment
 from app.models.user import User
 from app.schemas.payment import PaymentIn, PaymentOut
-from app.services import payments, wallet
+from app.services import gifts, payments, wallet
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -41,6 +42,14 @@ def _draft(body: PaymentIn, user: User, booking: Booking | None) -> Payment:
         if user.wallet + body.amount > wallet.MAX_BALANCE:
             raise _bad(f"Your wallet can hold up to ₹{wallet.MAX_BALANCE:,}")
         return payments.new_payment(user, "topup", body.amount)
+    if body.purpose == "gift":
+        if not (payments.is_test_mode() or settings.GIFT_CARDS):
+            raise _bad("Gift cards aren't available yet")
+        if body.method == "wallet":
+            raise _bad("Gift cards can't be bought with wallet money")
+        if not body.amount or not gifts.MIN <= body.amount <= gifts.MAX:
+            raise _bad(f"Gift cards can be ₹{gifts.MIN} to ₹{gifts.MAX:,}")
+        return payments.new_payment(user, "gift", body.amount)
     if not booking:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
     if body.purpose == "tip":
@@ -56,7 +65,7 @@ def _draft(body: PaymentIn, user: User, booking: Booking | None) -> Payment:
 
 @router.post("", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
 def create_payment(
-    body: PaymentIn, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    body: PaymentIn, base_url: str = Depends(public_url), user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     booking = None
     if body.booking_code:
@@ -65,8 +74,8 @@ def create_payment(
     code = booking.code if booking else None
     if body.method == "wallet":
         return payments.pay_from_wallet(db, payment, code)
-    base_url = settings.PUBLIC_URL or settings.RENDER_EXTERNAL_URL or str(request.base_url)
-    return payments.start_online(db, user, payment, code, base_url.rstrip("/"))
+    card = gifts.new_card(user, payment.amount, body.design, body.message.strip()) if body.purpose == "gift" else None
+    return payments.start_online(db, user, payment, code, base_url, card)
 
 
 @router.post("/{ref}/check", response_model=PaymentOut)
@@ -98,19 +107,9 @@ def _check_link(link: str) -> None:
             payments.check(db, payment)
 
 
-def _page(title: str, body: str) -> HTMLResponse:
-    return HTMLResponse(f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
-<style>body{{font-family:system-ui,sans-serif;background:#f4f6f2;color:#121614;margin:0;display:grid;place-items:center;min-height:100vh}}
-main{{background:#fff;border-radius:16px;padding:28px;max-width:340px;margin:16px;text-align:center}}
-button{{width:100%;padding:14px;border:0;border-radius:10px;background:#0b7a6b;color:#fff;font-size:16px;font-weight:600;cursor:pointer}}
-b.test{{background:#fff3d6;color:#6b4a00;border-radius:6px;padding:4px 8px;font-size:13px}}</style>
-<main>{body}</main></html>""")
-
-
 @router.get("/done", response_class=HTMLResponse, include_in_schema=False)
 def done():
-    return _page("Fixora", "<h1>Thank you</h1><p>You can close this page and go back to the Fixora app. It will show whether the payment went through.</p>")
+    return page("Fixora", "<h1>Thank you</h1><p>You can close this page and go back to the Fixora app. It will show whether the payment went through.</p>")
 
 
 if settings.ENV == "dev":
@@ -122,11 +121,11 @@ if settings.ENV == "dev":
         return payment
 
     @router.get("/demo/{ref}", response_class=HTMLResponse, include_in_schema=False)
-    def demo_page(payment: Payment = Depends(_demo_payment)):
+    def demopage(payment: Payment = Depends(_demo_payment)):
         """DEV ONLY: stands in for Razorpay's page until there are keys."""
         if payment.status != "created":
             return done()
-        return _page("Test payment", f"""<b class="test">TEST: no real money</b><h1>₹{payment.amount:,}</h1>
+        return page("Test payment", f"""<b class="test">TEST: no real money</b><h1>₹{payment.amount:,}</h1>
 <p>Pretend to pay Fixora.</p><form method="post"><button>Pay ₹{payment.amount:,}</button></form>""")
 
     @router.post("/demo/{ref}", response_class=HTMLResponse, include_in_schema=False)

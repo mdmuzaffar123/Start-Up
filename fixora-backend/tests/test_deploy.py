@@ -34,6 +34,8 @@ class SettingsTest(unittest.TestCase):
             {"TWILIO_ACCOUNT_SID": "AC1"},
             {"RAZORPAY_KEY_ID": "rzp_test_1"},
             {"WHATSAPP_TOKEN": "EAA1"},
+            {"BREVO_API_KEY": "xkeysib-1"},
+            {"GOOGLE_CLIENT_ID": "id-1"},
             {"WHATSAPP_TOKEN": "EAA1", "WHATSAPP_PHONE_ID": "+91 98765 43210"},
             {"DEMO_PHONES": "+916000000001"},
             {"DEMO_PHONES": "+916000000001", "DEMO_CODE": "123456", "ADMIN_PHONES": "+916000000001"},

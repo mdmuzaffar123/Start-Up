@@ -9,6 +9,7 @@ import { isLoggedIn } from '@/store/auth';
 import { useAccount, useAccountRefresh } from '@/store/account';
 import { pay } from '@/store/payment';
 import { formatMoment } from '@/lib/slots';
+import { notify } from '@/lib/dialog';
 import { inr } from '@/lib/money';
 
 const QUICK = [200, 500, 1000, 2000];
@@ -20,27 +21,21 @@ export default function Wallet() {
   const { account, error } = useAccount();
   const [adding, setAdding] = useState(false);
   const [amount, setAmount] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
   const amt = parseInt(amount || '0', 10);
   const room = MAX_BALANCE - (account?.wallet ?? 0);
 
   const openSheet = () => {
     setAmount('');
-    setProblem(null);
     setAdding(true);
   };
 
   const add = async () => {
-    setBusy(true);
-    setProblem(null);
+    setAdding(false); // the payment sheet can't open on top of this one
     try {
-      await pay({ purpose: 'topup', amount: amt, method: 'online' }, 'back');
-      setAdding(false);
+      await pay({ purpose: 'topup', amount: amt, method: 'online' });
     } catch (e) {
-      setProblem((e as Error).message);
+      notify("Couldn't add money", (e as Error).message);
     }
-    setBusy(false);
   };
 
   if (!account) {
@@ -123,9 +118,8 @@ export default function Wallet() {
               </Pressable>
             ))}
           </Row>
-          <Button title={busy ? 'Opening…' : amt >= MIN ? `Add ${inr(amt)}` : `Enter ${inr(MIN)} or more`} full disabled={busy || amt < MIN || amt > room} onPress={add} />
+          <Button title={amt >= MIN ? `Add ${inr(amt)}` : `Enter ${inr(MIN)} or more`} full disabled={amt < MIN || amt > room} onPress={add} />
           {amt > room && <Text variant="caption" center color={C.accentInk} style={{ marginTop: 10 }}>You can add up to {inr(room)} more.</Text>}
-          {!!problem && <Text variant="caption" center color={C.danger} style={{ marginTop: 10 }}>{problem}</Text>}
         </View>
       </Modal>
     </Screen>

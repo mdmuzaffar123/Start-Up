@@ -7,6 +7,7 @@ import { Text, Card, Row, Button, Badge } from '@/components/ui';
 import { Icon, type IconName } from '@/components/Icon';
 import { DatePicker, TimePicker } from '@/components/SlotPicker';
 import { useCart, computeBill, linePrice } from '@/store/cart';
+import { ServicePhoto } from '@/components/Service';
 import { useCatalog } from '@/store/catalog';
 import { useBooking } from '@/store/booking';
 import { isLoggedIn, useAuth } from '@/store/auth';
@@ -57,6 +58,7 @@ export default function Checkout() {
     if (step === 'cart') setStep('slot');
     else if (step === 'pay') placeBooking();
     else if (!loggedIn) router.push({ pathname: '/login', params: { next: 'checkout' } });
+    else if (!phone) router.push({ pathname: '/login', params: { link: 'phone' } });
     else if (!address) router.push('/location');
     else if (!name) router.push('/profile-edit');
     else setStep('pay');
@@ -83,14 +85,15 @@ export default function Checkout() {
     setError(null);
     try {
       const booking = await useBooking.getState().place({ ...details, clientRef: order.current.ref });
-      router.replace({ pathname: '/confirmed', params: { code: booking.code } });
-      useCart.getState().clear();
       if (pay === 'online') {
         // The booking stands either way; it can also be paid from the tracking screen.
-        payFor({ purpose: 'booking', bookingCode: booking.code, method: 'online' }, 'back').catch((e) =>
+        await payFor({ purpose: 'booking', bookingCode: booking.code, method: 'online' }).catch((e) =>
           notify('Booked, but not paid yet', `${e.message} You can pay from the tracking screen.`)
         );
       }
+      if (!isLoggedIn()) return; // the login ran out meanwhile
+      router.replace({ pathname: '/confirmed', params: { code: booking.code } });
+      useCart.getState().clear();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -106,7 +109,7 @@ export default function Checkout() {
   };
 
   const cta =
-    step === 'cart' ? 'Select slot' : step === 'slot' ? (!loggedIn ? 'Log in to book' : !address ? 'Add your address' : !name ? 'Add your name' : 'Continue') : busy ? 'Booking…' : pay === 'later' ? 'Confirm booking' : `Book and pay ${inr(bill.total)}`;
+    step === 'cart' ? 'Select slot' : step === 'slot' ? (!loggedIn ? 'Log in to book' : !phone ? 'Add your number' : !address ? 'Add your address' : !name ? 'Add your name' : 'Continue') : busy ? 'Booking…' : pay === 'later' ? 'Confirm booking' : `Book and pay ${inr(bill.total)}`;
 
   const blocked =
     busy ||
@@ -163,9 +166,7 @@ export default function Checkout() {
               if (!s) return null;
               return (
                 <Row key={`${l.id}/${l.pkg}`} style={{ alignItems: 'flex-start', gap: 12, paddingBottom: 14, marginBottom: 14, borderBottomWidth: 1, borderColor: C.hairline }}>
-                  <View style={{ width: 46, height: 46, borderRadius: radius.md, backgroundColor: C.tint[s.tint].bg, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name={s.icon} size={22} color={C.tint[s.tint].fg} strokeWidth={1.5} />
-                  </View>
+                  <ServicePhoto service={s} style={{ width: 56, height: 56, borderRadius: radius.md }} />
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong">{s.name}</Text>
                     <Text variant="caption" color={C.muted} style={{ marginTop: 3 }}>{l.pkg ?? s.meta}</Text>
@@ -179,7 +180,7 @@ export default function Checkout() {
                 </Row>
               );
             })}
-            <Pressable onPress={() => router.push('/category/cleaning')}>
+            <Pressable onPress={() => router.push('/services')}>
               <Row style={{ gap: 7 }}><Icon name="plus" size={15} color={C.brand} /><Text variant="smallStrong" color={C.brandDark}>Add another service</Text></Row>
             </Pressable>
           </Card>
@@ -207,7 +208,7 @@ export default function Checkout() {
               <Icon name="home" size={19} color={C.brand} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{address ? `${address.label}${name ? ` · ${name}` : ''}` : 'No address yet'}</Text>
-                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{address ? `${addressText(address)} · ${phone}` : 'Tell us where to send the professional.'}</Text>
+                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{address ? `${[addressText(address), phone].filter(Boolean).join(' · ')}` : 'Tell us where to send the professional.'}</Text>
               </View>
               <Pressable onPress={() => router.push('/location')}><Text variant="smallStrong" color={C.brandDark}>{address ? 'Change' : 'Add'}</Text></Pressable>
             </Row>
@@ -257,7 +258,7 @@ export default function Checkout() {
 
             <Row style={{ gap: 11, alignItems: 'flex-start', marginTop: 4 }}>
               <Icon name="shield" size={18} color={C.brand} />
-              <Text variant="small" color={C.muted} style={{ flex: 1 }}>{account?.testPayments ? 'Online payment is in test mode: no real money is taken.' : 'Online payments happen on Razorpay’s secure page. Fixora never sees your card number or UPI PIN.'}</Text>
+              <Text variant="small" color={C.muted} style={{ flex: 1 }}>{account?.testPayments ? 'Online payment is in test mode: no real money is taken.' : 'Online payments go through Razorpay’s secure page, here in the app. Fixora never sees your card number or UPI PIN.'}</Text>
             </Row>
           </Section>
         </>

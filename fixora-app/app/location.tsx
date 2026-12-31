@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Pressable } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Button, Card, Row } from '@/components/ui';
@@ -13,9 +13,8 @@ import { addressAt, currentPoint, pointOf, type Point } from '@/lib/location';
 
 const LABELS = ['Home', 'Office', 'Other'];
 
-/** Choose where visits go, or add an address. Shown after login with `next=home`. */
+/** Choose where visits go, or add an address. */
 export default function Location() {
-  const { next } = useLocalSearchParams<{ next?: string }>();
   const { list, error, refresh, choose, remove, add } = useAddresses();
   useAuth((s) => s.token); // re-render on login and logout
   const loggedIn = isLoggedIn();
@@ -36,7 +35,7 @@ export default function Location() {
   const valid = line.trim().length >= 3 && area.trim().length >= 3 && /^[1-9]\d{5}$/.test(pincode);
 
   const done = () => {
-    if (next !== 'home' && router.canGoBack()) router.back();
+    if (router.canGoBack()) router.back();
     else router.replace('/(tabs)');
   };
 
@@ -150,11 +149,6 @@ export default function Location() {
         <Text variant="caption" center color={C.faint}>
           Professionals see only your area until they accept your booking.
         </Text>
-      )}
-      {next === 'home' && (
-        <Pressable onPress={done} style={{ alignSelf: 'center', padding: 8 }}>
-          <Text variant="smallStrong" color={C.brandDark}>Skip for now</Text>
-        </Pressable>
       )}
     </Screen>
   );

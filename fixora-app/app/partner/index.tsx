@@ -6,6 +6,7 @@ import { Redirect, router } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Text, Card, Row, Button, Avatar } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { PartnerWelcome } from '@/components/PartnerWelcome';
 import { useCatalog } from '@/store/catalog';
 import { isLoggedIn, useAuth } from '@/store/auth';
 import { initialsOf } from '@/store/profile';
@@ -14,21 +15,14 @@ import { notify } from '@/lib/dialog';
 import { formatSlot } from '@/lib/slots';
 import { inr } from '@/lib/money';
 
-/** Sends each visitor to the right place: login, registration, waiting, or the dashboard. */
+/** Sends each visitor to the right place: welcome, registration, waiting, or the dashboard. */
 export default function PartnerHome() {
   usePartnerRefresh();
   useAuth((s) => s.token); // re-render on login and logout
   const { me, error, refresh } = usePartner();
 
   if (!isLoggedIn()) {
-    return (
-      <Notice
-        title="Work with Fixora"
-        text="Log in with your mobile number to register as a professional or see your jobs."
-        action="Log in"
-        onPress={() => router.push({ pathname: '/login', params: { next: 'partner' } })}
-      />
-    );
+    return <PartnerWelcome />;
   }
   if (me === undefined) {
     return error ? (

@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     WHATSAPP_PHONE_ID: str = ""  # Meta's "Phone number ID", not the phone number
     WHATSAPP_TEMPLATE: str = "fixora_login_code"
 
+    # Login codes by email (Brevo). Leave both empty to go without.
+    BREVO_API_KEY: str = ""
+    EMAIL_FROM: str = ""  # a sender address you have confirmed at Brevo
+    EMAIL_DAILY_LIMIT: int = 250  # Brevo's free plan stops at 300
+
+    # Continue with Google. Leave both empty to go without.
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+
     # Accounts for showing the app to others: these numbers get no SMS and log in with DEMO_CODE.
     DEMO_PHONES: str = ""  # comma-separated, like +916000000001
     DEMO_CODE: str = ""
@@ -38,6 +47,8 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
     RAZORPAY_WEBHOOK_SECRET: str = ""
+
+    GIFT_CARDS: bool = False  # sell gift cards for real money; always on while payments are only pretend or test ones
 
     ADMIN_PHONES: str = ""  # comma-separated numbers that may use /admin
 
@@ -70,6 +81,8 @@ class Settings(BaseSettings):
         for name, values in {
             "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SID": (self.TWILIO_ACCOUNT_SID, self.TWILIO_AUTH_TOKEN, self.TWILIO_VERIFY_SID),
             "WHATSAPP_TOKEN and WHATSAPP_PHONE_ID": (self.WHATSAPP_TOKEN, self.WHATSAPP_PHONE_ID),
+            "BREVO_API_KEY and EMAIL_FROM": (self.BREVO_API_KEY, self.EMAIL_FROM),
+            "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET": (self.GOOGLE_CLIENT_ID, self.GOOGLE_CLIENT_SECRET),
             "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET": (self.RAZORPAY_KEY_ID, self.RAZORPAY_KEY_SECRET),
         }.items():
             if any(values) and not all(values):

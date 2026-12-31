@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Stack, router } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Stack, router, usePathname } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View } from 'react-native';
@@ -7,7 +7,7 @@ import { SplashScreen } from '@/components/SplashScreen';
 import { useCatalog } from '@/store/catalog';
 import { useAuth } from '@/store/auth';
 import { useBooking } from '@/store/booking';
-import { useAddresses } from '@/store/addresses';
+import { useAddresses, useDefaultAddress } from '@/store/addresses';
 import { usePartner } from '@/store/partner';
 import { useAccount } from '@/store/account';
 import { usePending } from '@/store/payment';
@@ -23,7 +23,12 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { color as C } from '@/theme/tokens';
-import { ActiveBookingBar } from '@/components/ActiveBookingBar';
+import * as WebBrowser from 'expo-web-browser';
+import { Arrival } from '@/components/Arrival';
+import { FloatingBars } from '@/components/FloatingBars';
+
+// In the web preview, Google's page opens in a pop-up. This closes it when it comes back here.
+WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -77,6 +82,16 @@ export default function RootLayout() {
     });
   }, [ready]);
 
+  // Someone opening the app straight into Home sees where we'll come to, once.
+  const address = useDefaultAddress();
+  const pathname = usePathname();
+  const [arriving, setArriving] = useState(false);
+  const decided = useRef(false);
+  if (ready && !decided.current) {
+    decided.current = true;
+    if (token && address && pathname === '/') setArriving(true);
+  }
+
   if (!ready) {
     return <SplashScreen />;
   }
@@ -89,10 +104,12 @@ export default function RootLayout() {
             <Stack.Screen name="index" />
             <Stack.Screen name="login" />
             <Stack.Screen name="otp" />
+            <Stack.Screen name="social" options={{ animation: 'none' }} />
             <Stack.Screen name="location" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="profile-edit" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="pay" options={{ gestureEnabled: false }} />
+            {/* A sheet over the screen that asked for the payment; it animates itself. */}
+            <Stack.Screen name="pay" options={{ presentation: 'transparentModal', animation: 'none', gestureEnabled: false, contentStyle: { backgroundColor: 'transparent' } }} />
             <Stack.Screen name="refer" />
             <Stack.Screen name="reschedule" />
             <Stack.Screen name="saved" />
@@ -101,8 +118,8 @@ export default function RootLayout() {
             <Stack.Screen name="privacy" />
             <Stack.Screen name="checkout" options={{ presentation: 'modal' }} />
           </Stack>
-          {/* Floats above every screen; shows only while a booking is live. */}
-          <ActiveBookingBar />
+          <FloatingBars />
+          {arriving && !!address && <Arrival address={`${address.label} · ${address.area}`} onDone={() => setArriving(false)} />}
         </View>
       </SafeAreaProvider>
     </GestureHandlerRootView>

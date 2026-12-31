@@ -88,28 +88,19 @@ function html(d: InvoiceData): string {
 }
 
 /**
- * Generates a PDF invoice and opens the share sheet so the user can save it
- * (to Files, Drive, WhatsApp, etc. — mobile has no silent "downloads" folder).
- * Throws on failure so the caller can show the real reason to the user.
+ * Turns a page into a PDF and opens the share sheet, so it can be saved to Files,
+ * Drive, WhatsApp and so on (phones have no silent "downloads" folder).
+ * Throws with a message fit to show.
  */
-export async function downloadInvoice(d: InvoiceData): Promise<void> {
+export async function sharePdf(html: string, title: string): Promise<void> {
   if (Platform.OS === 'web') {
-    // On web this opens the browser print dialog → "Save as PDF".
-    await Print.printAsync({ html: html(d) });
+    // On web this opens the browser's print dialog → "Save as PDF".
+    await Print.printAsync({ html });
     return;
   }
-
-  // Render the HTML to a real PDF file on device.
-  const { uri } = await Print.printToFileAsync({ html: html(d), base64: false });
-
-  // Hand it to the OS share sheet, which offers "Save to Files" / Drive / etc.
-  const canShare = await Sharing.isAvailableAsync();
-  if (!canShare) {
-    throw new Error('Sharing is not available on this device.');
-  }
-  await Sharing.shareAsync(uri, {
-    mimeType: 'application/pdf',
-    dialogTitle: 'Fixora invoice',
-    UTI: 'com.adobe.pdf',
-  });
+  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title, UTI: 'com.adobe.pdf' });
 }
+
+export const downloadInvoice = (d: InvoiceData) => sharePdf(html(d), 'Fixora invoice');

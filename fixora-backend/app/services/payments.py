@@ -17,9 +17,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.booking import CANCELLED, Booking
+from app.models.gift import GiftCard
 from app.models.payment import Payment
 from app.models.user import User
-from app.services import wallet
+from app.services import gifts, wallet
 from app.services.notify import notify
 
 log = logging.getLogger("fixora.payments")
@@ -28,7 +29,7 @@ PLUS_PLANS = {"3m": (91, 179), "12m": (365, 499)}  # days, rupees
 LINK_MINUTES = 20  # Razorpay needs at least 15
 REUSE_MINUTES = 12
 
-LABELS = {"booking": "Booking", "tip": "Tip for", "topup": "Money added", "plus": "Fixora Plus"}
+LABELS = {"booking": "Booking", "tip": "Tip for", "topup": "Money added", "plus": "Fixora Plus", "gift": "Gift card"}
 
 
 def provider() -> str | None:
@@ -66,7 +67,7 @@ def _label(payment: Payment, code: str | None) -> str:
     return f"{LABELS[payment.purpose]} {code}" if code else LABELS[payment.purpose]
 
 
-def start_online(db: Session, user: User, payment: Payment, code: str | None, base_url: str) -> Payment:
+def start_online(db: Session, user: User, payment: Payment, code: str | None, base_url: str, card: GiftCard | None = None) -> Payment:
     """Make a page for the customer to pay on. Asking again soon gives the same page."""
     how = provider()
     if not how:
@@ -77,7 +78,8 @@ def start_online(db: Session, user: User, payment: Payment, code: str | None, ba
         Payment.plan == payment.plan, Payment.amount == payment.amount, Payment.provider == how,
         Payment.status == "created", Payment.created_at > recent,
     )
-    if already := db.scalars(same.order_by(Payment.id.desc())).first():
+    # Two gift cards for the same amount are two cards.
+    if not card and (already := db.scalars(same.order_by(Payment.id.desc())).first()):
         return already
 
     payment.provider = how
@@ -89,7 +91,7 @@ def start_online(db: Session, user: User, payment: Payment, code: str | None, ba
             "currency": "INR",
             "reference_id": payment.ref,
             "description": f"Fixora: {_label(payment, code)}",
-            "customer": {"name": user.name or "Fixora customer", "contact": user.phone},
+            "customer": {"name": user.name or "Fixora customer"} | ({"contact": user.phone} if user.phone else {"email": user.login_email}),
             "notify": {"sms": False, "email": False},
             "reminder_enable": False,
             "expire_by": int((datetime.now(timezone.utc) + timedelta(minutes=LINK_MINUTES)).timestamp()),
@@ -98,6 +100,10 @@ def start_online(db: Session, user: User, payment: Payment, code: str | None, ba
         })
         payment.provider_link, payment.url = link["id"], link["short_url"]
     db.add(payment)
+    if card:
+        db.flush()
+        card.payment_id = payment.id
+        db.add(card)
     db.commit()
     return payment
 
@@ -156,6 +162,10 @@ def _apply(db: Session, payment: Payment) -> bool:
     """Give the customer what they paid for. False if that isn't possible any more."""
     if payment.purpose == "topup":
         wallet.credit(db, payment.user_id, payment.amount, LABELS["topup"])
+        return True
+
+    if payment.purpose == "gift":
+        gifts.paid(db, payment)
         return True
 
     if payment.purpose == "plus":

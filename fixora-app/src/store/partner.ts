@@ -32,6 +32,8 @@ export type MyJob = OpenJob & {
   paymentStatus: 'due' | 'paid' | 'collected' | 'refunded';
   tip: number;
   rating: number | null;
+  /** What this professional gave the customer. */
+  customerRating: number | null;
   /** These are null once the job is over. */
   customerName: string | null;
   customerPhone: string | null;
@@ -68,6 +70,7 @@ type PartnerState = {
   setOff: (code: string) => Promise<void>;
   start: (code: string, startCode: string) => Promise<void>;
   complete: (code: string, paymentCollected: boolean) => Promise<void>;
+  rateCustomer: (code: string, rating: number) => Promise<void>;
   /** Development servers only: skip the wait for approval. */
   devApprove: () => Promise<void>;
   reset: () => void;
@@ -117,6 +120,7 @@ export const usePartner = create<PartnerState>((set, get) => {
     setOff: (code) => job(code, 'set-off'),
     start: (code, startCode) => job(code, 'start', { startCode }),
     complete: (code, paymentCollected) => job(code, 'complete', { paymentCollected }),
+    rateCustomer: (code, rating) => job(code, 'rate-customer', { rating }),
     devApprove: () => act('/dev-approve'),
     reset: () => set(EMPTY),
   };

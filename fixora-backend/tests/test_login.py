@@ -90,7 +90,7 @@ class LoginTest(ApiTest):
     def rewind(self, **ago):
         """Pretend this number's codes were sent earlier."""
         with SessionLocal() as db:
-            for row in db.scalars(select(OtpCode).where(OtpCode.phone == self.phone)):
+            for row in db.scalars(select(OtpCode).where(OtpCode.sent_to == self.phone)):
                 row.created_at -= timedelta(**ago)
             db.commit()
 

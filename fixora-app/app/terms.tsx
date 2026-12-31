@@ -1,5 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { color as C, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text } from '@/components/ui';
@@ -14,12 +15,24 @@ const SECTIONS = [
   { h: '7. Liability', b: 'Fixora facilitates services but is not the direct provider. Our liability for any claim is limited to the value of the booking, to the extent permitted by law.' },
 ];
 
+const FOR_PROFESSIONALS = [
+  { h: '1. Joining', b: 'Give your real name, experience and work area. We check your ID and background before your first job, and may refuse or close an account if the details are wrong.' },
+  { h: '2. Your work', b: 'You work for yourself and choose when to go online and which jobs to take. Once you accept a job, arrive on time. If you can’t make it, give the job back in the app early so someone else can go.' },
+  { h: '3. What you earn', b: 'The app shows your pay before you accept. Fixora keeps 18% of the service price. Customers’ tips are all yours.' },
+  { h: '4. Collecting money', b: 'If the customer pays you by hand, mark it in the app. Fixora’s share of that money is owed to Fixora. Never ask for more than the price in the app.' },
+  { h: '5. At the customer’s home', b: 'Start only with the customer’s 4-digit start code. Be polite, work safely and leave the place clean. Harassment, theft or working drunk ends your account at once.' },
+  { h: '6. Customer details', b: 'Use the customer’s name, number and address only for that job. Don’t save them, share them or use them to offer work outside Fixora.' },
+  { h: '7. Your location and data', b: 'While you are online the app sends your location to find nearby jobs. A customer sees it only while you are on the way to them. We keep only the last 4 digits of your Aadhaar.' },
+  { h: '8. Free repeat visits', b: 'If the same problem comes back within 30 days, you may be asked to return and put it right.' },
+];
+
 export default function Terms() {
+  const professionals = useLocalSearchParams<{ for?: string }>().for === 'professionals';
   return (
-    <Screen edges={['top']} header={<Header title="Terms of Service" />}>
+    <Screen edges={['top']} header={<Header title={professionals ? 'Terms for professionals' : 'Terms of Service'} />}>
       <View style={{ paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 32 }}>
         <Text variant="small" color={C.muted} style={{ marginBottom: 18 }}>Last updated 31 December 2026</Text>
-        {SECTIONS.map((s) => (
+        {(professionals ? FOR_PROFESSIONALS : SECTIONS).map((s) => (
           <View key={s.h} style={{ marginBottom: 18 }}>
             <Text variant="bodyStrong" style={{ marginBottom: 6 }}>{s.h}</Text>
             <Text variant="small" color={C.ink2} style={{ lineHeight: 21 }}>{s.b}</Text>
