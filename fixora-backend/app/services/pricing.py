@@ -1,20 +1,18 @@
 """The one place a booking's price is decided.
 
-The app computes the same numbers to preview the bill (`src/store/cart.ts`), but
-only this result is saved. Integer rupees and half-up rounding on both sides, so
-the two always agree.
+The app computes the same numbers to preview the bill (`src/store/cart.ts`), and so does the admin
+website (`src/bill.ts`), but only this result is saved. Integer rupees and half-up rounding
+everywhere, so they always agree. The owner sets the fees and percentages on the Settings page.
 """
 from dataclasses import dataclass
 
-GST_PERCENT = 18
-VISIT_FEE = 49
+from sqlalchemy.orm import Session
 
-# Fixora's share of each job, from the undiscounted price: Fixora pays for coupons (services/coupons.py).
-PLATFORM_FEE_PERCENT = 18
+from app.models.rules import Rules
 
-# Fixora Plus members pay no visit fee and get this off every booking.
-PLUS_PERCENT = 10
-PLUS_MAX = 400
+
+def rules(db: Session) -> Rules:
+    return db.get_one(Rules, 1)
 
 
 @dataclass(frozen=True)
@@ -32,17 +30,18 @@ def percent(amount: int, pct: int) -> int:
     return (amount * pct + 50) // 100
 
 
-def partner_payout(item_total: int) -> int:
-    return item_total - percent(item_total, PLATFORM_FEE_PERCENT)
+def partner_payout(r: Rules, item_total: int) -> int:
+    """From the undiscounted price: Fixora pays for coupons (services/coupons.py)."""
+    return item_total - percent(item_total, r.platform_fee_percent)
 
 
-def compute_bill(item_total: int, coupon_off: int, is_plus: bool) -> Bill:
+def compute_bill(r: Rules, item_total: int, coupon_off: int, is_plus: bool) -> Bill:
     """`coupon_off` comes from coupons.discount(). At least ₹1 is left to pay, which online payments need."""
-    visit_fee = 0 if is_plus else VISIT_FEE
+    visit_fee = 0 if is_plus else r.visit_fee
     most = item_total + visit_fee - 1
     coupon_discount = min(coupon_off, most)
-    plus_discount = min(PLUS_MAX, percent(item_total, PLUS_PERCENT), most - coupon_discount) if is_plus else 0
+    plus_discount = min(r.plus_max, percent(item_total, r.plus_percent), most - coupon_discount) if is_plus else 0
     discount = coupon_discount + plus_discount
     taxable = item_total + visit_fee - discount
-    tax = percent(taxable, GST_PERCENT)
+    tax = percent(taxable, r.gst_percent)
     return Bill(item_total, visit_fee, coupon_discount, discount, tax, taxable + tax)

@@ -8,15 +8,11 @@ import { Text, Row, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { isLoggedIn } from '@/store/auth';
 import { useAccount, useAccountRefresh } from '@/store/account';
+import { useCatalog } from '@/store/catalog';
 import { pay } from '@/store/payment';
 import { notify } from '@/lib/dialog';
 import { formatMoment } from '@/lib/slots';
 import { inr } from '@/lib/money';
-
-const benefits = [
-  { title: 'No visit fee, ever', desc: 'The ₹49 visit & convenience fee is waived on every booking.' },
-  { title: '10% off all services', desc: 'On top of coupons, up to ₹400 per booking.' },
-];
 
 const planName = (days: number) => (days > 300 ? '12 months' : '3 months');
 
@@ -25,7 +21,12 @@ export default function Plus() {
   const account = useAccount((s) => s.account);
   const [planId, setPlanId] = useState<'3m' | '12m'>('12m');
   const [busy, setBusy] = useState(false);
-  const plans = account?.plusPlans ?? [{ id: '3m' as const, days: 91, price: 179 }, { id: '12m' as const, days: 365, price: 499 }];
+  const rules = useCatalog((s) => s.rules);
+  const plans = account?.plusPlans ?? rules.plusPlans;
+  const benefits = [
+    { title: `${rules.plusPercent}% off all services`, desc: `On top of coupons, up to ${inr(rules.plusMax)} per booking.` },
+  ];
+  if (rules.visitFee) benefits.unshift({ title: 'No visit fee, ever', desc: `The ${inr(rules.visitFee)} visit & convenience fee is waived on every booking.` });
   const plan = plans.find((p) => p.id === planId)!;
   const fromWallet = (account?.wallet ?? 0) >= plan.price;
   const canBuy = !account || account.onlinePayments || fromWallet;
@@ -62,7 +63,7 @@ export default function Plus() {
           <Text variant="body" color={C.onDark} style={{ marginTop: 10 }}>
             {account?.plusUntil
               ? `You're a member until ${formatMoment(account.plusUntil).split(',')[0]}. Buying again adds to it.`
-              : 'No visit fee and 10% off, on every booking.'}
+              : `${rules.visitFee ? 'No visit fee and ' : ''}${rules.plusPercent}% off, on every booking.`}
           </Text>
         </View>
 

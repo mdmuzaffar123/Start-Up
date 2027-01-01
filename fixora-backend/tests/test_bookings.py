@@ -8,19 +8,28 @@ from datetime import date, datetime, timedelta
 
 from tests.base import ADDRESS, TOMORROW, ApiTest
 
+from app.models.rules import Rules
 from app.services.pricing import compute_bill, partner_payout
 from app.services.slots import IST, is_bookable
 
 
+RULES = Rules(visit_fee=49, gst_percent=18, platform_fee_percent=18, plus_percent=10, plus_max=400)
+
+
 class PricingTest(unittest.TestCase):
     def test_matches_the_apps_bill(self):
-        b = compute_bill(3497, 400, is_plus=False)
+        b = compute_bill(RULES, 3497, 400, is_plus=False)
         self.assertEqual((b.visit_fee, b.discount, b.tax, b.total), (49, 400, 566, 3712))
-        b = compute_bill(3497, 400, is_plus=True)
+        b = compute_bill(RULES, 3497, 400, is_plus=True)
         self.assertEqual((b.visit_fee, b.discount, b.tax, b.total), (0, 750, 494, 3241))
 
+    def test_follows_the_settings(self):
+        other = Rules(visit_fee=0, gst_percent=5, platform_fee_percent=25, plus_percent=20, plus_max=100)
+        self.assertEqual((compute_bill(other, 600, 0, False).total, compute_bill(other, 600, 0, True).total, partner_payout(other, 600)), (630, 525, 450))
+        self.assertEqual(compute_bill(other, 600, 900, False).total, 1)  # something is always left to pay
+
     def test_worker_share_ignores_coupons(self):
-        self.assertEqual(partner_payout(599), 491)
+        self.assertEqual(partner_payout(RULES, 599), 491)
 
 
 class SlotTest(unittest.TestCase):

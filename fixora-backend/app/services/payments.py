@@ -20,17 +20,28 @@ from app.models.booking import CANCELLED, Booking
 from app.models.gift import GiftCard
 from app.models.partner import Settlement
 from app.models.payment import Payment
+from app.models.rules import Rules
 from app.models.user import User
 from app.services import gifts, wallet
 from app.services.notify import notify
+from app.services.pricing import rules
 
 log = logging.getLogger("fixora.payments")
 
-PLUS_PLANS = {"3m": (91, 179), "12m": (365, 499)}  # days, rupees
+PLUS_DAYS = {"3m": 91, "12m": 365}
 LINK_MINUTES = 20  # Razorpay needs at least 15
 REUSE_MINUTES = 12
 
 LABELS = {"booking": "Booking", "tip": "Tip for", "topup": "Money added", "plus": "Fixora Plus", "gift": "Gift card", "settle": "Settling up"}
+
+
+def plus_plans(r: Rules) -> list[dict]:
+    prices = {"3m": r.plus_price_3m, "12m": r.plus_price_12m}
+    return [{"id": id, "days": days, "price": prices[id]} for id, days in PLUS_DAYS.items()]
+
+
+def plus_price(db: Session, plan: str) -> int:
+    return next(p["price"] for p in plus_plans(rules(db)) if p["id"] == plan)
 
 
 def provider() -> str | None:
@@ -177,7 +188,7 @@ def _apply(db: Session, payment: Payment) -> bool:
     if payment.purpose == "plus":
         user = db.scalars(select(User).where(User.id == payment.user_id).with_for_update()).one()
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        user.plus_until = max(user.plus_until or now, now) + timedelta(days=PLUS_PLANS[payment.plan][0])
+        user.plus_until = max(user.plus_until or now, now) + timedelta(days=PLUS_DAYS[payment.plan])
         notify(db, user.id, "Welcome to Fixora Plus", f"Your membership runs until {user.plus_until:%d %b %Y}.", "/(tabs)/plus")
         return True
 

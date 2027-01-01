@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { MeContext, type Area } from './access';
 import { DEMO, logOut, token, useLoad } from './api';
 import { Activity } from './pages/Activity';
 import { AppHome } from './pages/AppHome';
@@ -8,11 +9,15 @@ import { Customers } from './pages/Customers';
 import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
 import { Offers } from './pages/Offers';
+import { Reports } from './pages/Reports';
 import { Services } from './pages/Services';
+import { Settings } from './pages/Settings';
+import { StaffPage } from './pages/Staff';
 import { SupportPage } from './pages/Support';
 import { Workers } from './pages/Workers';
-import type { Now } from './types';
-import { Icon, Toast, type IconName } from './ui';
+import { phone } from './format';
+import type { Me, Now } from './types';
+import { Failed, Icon, Loading, Toast, type IconName } from './ui';
 
 export function App() {
   const loggedIn = !!token.use();
@@ -31,6 +36,9 @@ export function App() {
             <Route path="offers/:code?" element={<Offers />} />
             <Route path="home/:id?" element={<AppHome />} />
             <Route path="support" element={<SupportPage />} />
+            <Route path="reports/:name?" element={<Reports />} />
+            <Route path="staff/:id?" element={<StaffPage />} />
+            <Route path="settings" element={<Settings />} />
             <Route path="activity" element={<Activity />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
@@ -44,19 +52,30 @@ export function App() {
 }
 
 const FIRST = 4; // on a phone; the others are under More
-const PAGES: { to: string; label: string; icon: IconName; waiting?: (n: Now) => number }[] = [
+const PAGES: { to: string; label: string; icon: IconName; area?: Area; waiting?: (n: Now) => number }[] = [
   { to: '/', label: 'Dashboard', icon: 'dashboard' },
-  { to: '/bookings', label: 'Bookings', icon: 'bookings', waiting: (n) => n.attention.noWorker },
-  { to: '/customers', label: 'Customers', icon: 'customers' },
-  { to: '/workers', label: 'Workers', icon: 'workers', waiting: (n) => n.attention.workersWaiting },
-  { to: '/services', label: 'Services', icon: 'services' },
-  { to: '/offers', label: 'Offers', icon: 'offers' },
-  { to: '/home', label: 'App home', icon: 'home' },
-  { to: '/support', label: 'Support', icon: 'support', waiting: (n) => n.attention.messages + n.attention.helpersWaiting + n.attention.refunds },
-  { to: '/activity', label: 'Activity', icon: 'activity' },
+  { to: '/bookings', label: 'Bookings', icon: 'bookings', area: 'bookings', waiting: (n) => n.attention.noWorker },
+  { to: '/customers', label: 'Customers', icon: 'customers', area: 'customers' },
+  { to: '/workers', label: 'Workers', icon: 'workers', area: 'workers', waiting: (n) => n.attention.workersWaiting },
+  { to: '/reports', label: 'Reports', icon: 'reports', area: 'money' },
+  { to: '/services', label: 'Services', icon: 'services', area: 'app' },
+  { to: '/offers', label: 'Offers', icon: 'offers', area: 'app' },
+  { to: '/home', label: 'App home', icon: 'home', area: 'app' },
+  { to: '/support', label: 'Support', icon: 'support', area: 'support', waiting: (n) => n.attention.messages + n.attention.helpersWaiting + n.attention.refunds },
+  { to: '/staff', label: 'Staff', icon: 'staff', area: 'owner' },
+  { to: '/settings', label: 'Settings', icon: 'settings', area: 'owner' },
+  { to: '/activity', label: 'Activity', icon: 'activity', area: 'owner' },
 ];
 
 function Layout() {
+  const { data: me, error, retry } = useLoad<Me>('/me', 60);
+  if (!me) return error ? <Failed error={error} retry={retry} /> : <Loading />;
+  return <MeContext value={me}><Site me={me} /></MeContext>;
+}
+
+function Site({ me }: { me: Me }) {
+  const mine = PAGES.filter((p) => !p.area || me.areas.includes(p.area));
+  const first = mine.length <= FIRST + 1 ? mine.length : FIRST;
   const now = useLoad<Now>('/now', 60);
   const { pathname } = useLocation();
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
@@ -86,18 +105,23 @@ function Layout() {
       <aside>
         <div className="brand"><img src="/favicon.svg" alt="" width="32" height="32" /><b>Fixora</b><span>Admin</span></div>
         <nav aria-label="Pages">
-          {PAGES.slice(0, FIRST).map(link)}
-          <div className="rest" data-open={more} onKeyDown={(e) => e.key === 'Escape' && setMore(false)}>{PAGES.slice(FIRST).map(link)}</div>
-          <button className={`more${PAGES.indexOf(page) >= FIRST ? ' active' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>
-            <Icon name="more" /><span>More</span>{count(PAGES.slice(FIRST).reduce((n, p) => n + waiting(p), 0))}
-          </button>
+          {mine.slice(0, first).map(link)}
+          <div className="rest" data-open={more} onKeyDown={(e) => e.key === 'Escape' && setMore(false)}>{mine.slice(first).map(link)}</div>
+          {first < mine.length && <button className={`more${mine.indexOf(page) >= first ? ' active' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>
+            <Icon name="more" /><span>More</span>{count(mine.slice(first).reduce((n, p) => n + waiting(p), 0))}
+          </button>}
         </nav>
         <div className="aside-end">
+          {!me.areas.includes('owner') && <p>{me.name}<small>{phone(me.phone)}</small></p>}
           <button onClick={flip}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /><span>{theme === 'dark' ? 'Light' : 'Dark'} theme</span></button>
           <button onClick={() => logOut()}><Icon name="logout" /><span>Log out</span></button>
         </div>
       </aside>
-      <main><Outlet context={now} /></main>
+      <main>
+        {mine.includes(page) ? <Outlet context={now} /> : (
+          <div className="card state"><p>Your login doesn’t include {page.label}. Ask the owner if you need it.</p></div>
+        )}
+      </main>
     </div>
   );
 }

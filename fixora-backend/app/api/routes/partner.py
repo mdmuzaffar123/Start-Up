@@ -21,7 +21,8 @@ from app.services.jobs import ACTIVE, busy_at, change, stamp, unassigned
 from app.services.notify import notify
 from app.services.partners import owed_to_fixora, profile
 from app.services.slots import IST, starts_at
-from app.services.wallet import ONLINE_CASHBACK, credit, reward_referral
+from app.services.pricing import rules
+from app.services.wallet import credit, reward_referral
 
 router = APIRouter(prefix="/partner", tags=["partner"])
 
@@ -232,8 +233,8 @@ def complete(body: CompleteIn, job: Booking = Depends(get_my_job), db: Session =
                 .values(payment_status="collected").execution_options(synchronize_session=False)
             )
         paid_online = select(Booking.id).where(Booking.id == job.id, Booking.payment_status == "paid", Booking.payment_method == "online")
-        if db.scalar(paid_online):
-            credit(db, job.user_id, ONLINE_CASHBACK, f"Cashback for paying {job.code} online")
+        if db.scalar(paid_online) and (cashback := rules(db).online_cashback):
+            credit(db, job.user_id, cashback, f"Cashback for paying {job.code} online")
         reward_referral(db, job.user_id)
         notify(db, job.user_id, "Job complete", f"How did {job.pro_name} do? Rate your visit.", f"/rate?code={job.code}")
 

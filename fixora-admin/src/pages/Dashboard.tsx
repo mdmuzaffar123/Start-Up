@@ -1,20 +1,17 @@
 import type { ReactNode } from 'react';
-import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
+import { useCan } from '../access';
 import { useLoad } from '../api';
 import { bucketName, BusyTimes, ChartCard, Hundred, MoneyChart, MoneyTable, RankBars, VisitorsChart, VisitorsTable } from '../charts';
-import { clock, dateDay, inr, num, plural, todayIst } from '../format';
-import { beforeName, monthRange, PRESETS, rangeName, readRange, shift, type Range } from '../period';
+import { Dates, useDates } from '../dates';
+import { clock, dateDay, inr, num, plural } from '../format';
+import { beforeName, monthRange, PRESETS, rangeName, type Range } from '../period';
 import type { Attention, Bucket, DashboardData, Now, Totals } from '../types';
 import { BOOKING, Failed, Icon, Loading } from '../ui';
 
 export function Dashboard() {
   const now = useOutletContext<ReturnType<typeof useLoad<Now>>>();
-  const today = todayIst();
-  const [search, setSearch] = useSearchParams();
-  const range = readRange(search, today);
-  const { data, error, loading, retry } = useLoad<DashboardData>(`/dashboard?start=${range.start}&end=${range.end}`, 120);
-  const go = (r: Range | null) => r && setSearch({ from: r.start, to: r.end });
-  const next = shift(range, 1, today);
+  const can = useCan();
 
   return (
     <>
@@ -24,35 +21,34 @@ export function Dashboard() {
       </div>
       {now.data && <Needs a={now.data.attention} />}
 
-      <div className="filters">
-        <div className="tabs" role="group" aria-label="Period">
-          {PRESETS.map((p) => <button key={p.id} aria-pressed={range.preset === p.id} onClick={() => setSearch(p.id === '30' ? {} : { p: p.id })}>{p.label}</button>)}
-        </div>
-        <div className="dates">
-          <button className="icon" onClick={() => go(shift(range, -1, today))} aria-label="Earlier"><Icon name="left" /></button>
-          <input type="date" aria-label="From" value={range.start} min="2024-01-01" max={range.end} onChange={(e) => e.target.value && e.target.value <= range.end && go({ start: e.target.value, end: range.end })} />
-          <span>to</span>
-          <input type="date" aria-label="To" value={range.end} min={range.start} max={today} onChange={(e) => e.target.value >= range.start && e.target.value <= today && go({ start: range.start, end: e.target.value })} />
-          <button className="icon" disabled={!next} onClick={() => go(next)} aria-label="Later"><Icon name="right" /></button>
-        </div>
-      </div>
+      {can('money') && <Money />}
 
+      {now.error && !now.data && <Failed error={now.error} retry={now.retry} />}
+      {now.data && (
+        <div className="stack">
+          {can('bookings') && <TodayBoard now={now.data} />}
+          <section className="card">
+            <header className="card-head"><div><h2>Busiest times</h2><p>Visits in the last 90 days. Have more workers ready at the busy times.</p></div></header>
+            {now.data.busy.length ? <BusyTimes cells={now.data.busy} /> : <div className="state">This fills in as visits happen.</div>}
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Money() {
+  const dates = useDates(PRESETS, '30');
+  const { range, today, go } = dates;
+  const { data, error, loading, retry } = useLoad<DashboardData>(`/dashboard?start=${range.start}&end=${range.end}`, 120);
+  return (
+    <>
+      <div className="filters"><Dates {...dates} /></div>
       {error && !loading && <Failed error={error} retry={retry} />}
       {!data && loading && <Loading />}
       {data && (
         <div className={`stack${loading ? ' stale' : ''}`}>
           <Period data={data} range={range} today={today} open={(b) => go(data.by === 'month' ? monthRange(`${b.key}-01`, today) : { start: b.key, end: b.key })} />
-        </div>
-      )}
-
-      {now.error && !now.data && <Failed error={now.error} retry={now.retry} />}
-      {now.data && (
-        <div className="stack">
-          <TodayBoard now={now.data} />
-          <section className="card">
-            <header className="card-head"><div><h2>Busiest times</h2><p>Visits in the last 90 days. Have more workers ready at the busy times.</p></div></header>
-            {now.data.busy.length ? <BusyTimes cells={now.data.busy} /> : <div className="state">This fills in as visits happen.</div>}
-          </section>
         </div>
       )}
     </>

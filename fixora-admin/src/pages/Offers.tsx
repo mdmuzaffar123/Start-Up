@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCan } from '../access';
 import { useLoad } from '../api';
 import { dateShort, inr, num, plural } from '../format';
 import type { AdminOffer, CatalogData } from '../types';
@@ -24,6 +25,7 @@ function when(o: AdminOffer) {
 export function Offers() {
   const { code } = useParams();
   const go = useNavigate();
+  const can = useCan();
   const list = useList({ show: 'all' });
   const { data, error, retry } = useLoad<AdminOffer[]>('/offers');
   const catalog = useLoad<CatalogData>('/catalog');
@@ -31,7 +33,7 @@ export function Offers() {
   if (!data || !catalog.data) return error || catalog.error ? <Failed error={(error ?? catalog.error)!} retry={() => (retry(), catalog.retry())} /> : <Loading />;
   const show = list.get('show');
   const rows = data.filter((o) => show === 'all' || o.state === show || (show === 'over' && !['running', 'planned'].includes(o.state)));
-  const sum = (k: 'jobs' | 'given' | 'income') => data.reduce((n, o) => n + o[k], 0);
+  const sum = (k: 'jobs' | 'given' | 'income') => data.reduce((n, o) => n + (o[k] ?? 0), 0);
   const close = () => go(`/offers${list.search}`);
   const open = data.find((o) => o.code === code);
 
@@ -42,7 +44,7 @@ export function Offers() {
         <p>{num(data.filter((o) => o.state === 'running').length)} running now</p>
         <div className="actions head-actions"><Link className="btn main" to={`/offers/new${list.search}`}>Add offer</Link></div>
       </div>
-      {sum('jobs') > 0 && (
+      {can('money') && sum('jobs') > 0 && (
         <p className="say">
           Offers were used on <b>{plural(sum('jobs'), 'finished job')}</b>. Fixora gave <b>{inr(sum('given'))}</b> off and still earned <b>{inr(sum('income'))}</b> on them. Workers always get their full share.
         </p>
@@ -60,8 +62,8 @@ export function Offers() {
             </div>
             <dl>
               <div><dt>Used</dt><dd>{num(o.uses)}{o.totalUses && <small> of {num(o.totalUses)}</small>}</dd></div>
-              <div><dt>Given off</dt><dd>{inr(o.given)}</dd></div>
-              <div><dt>Fixora earned</dt><dd className={o.income < 0 ? 'bad' : ''}>{inr(o.income)}</dd></div>
+              {o.given !== null && <div><dt>Given off</dt><dd>{inr(o.given)}</dd></div>}
+              {o.income !== null && <div><dt>Fixora earned</dt><dd className={o.income < 0 ? 'bad' : ''}>{inr(o.income)}</dd></div>}
             </dl>
           </article>
         ))}

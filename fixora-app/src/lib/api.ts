@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import type { Category, Service, Package } from '@/data/catalog';
 import type { Home } from '@/data/home';
+import type { Rules } from '@/data/rules';
 
 /**
  * Where the FastAPI backend lives.
@@ -32,25 +33,28 @@ export type Catalog = {
   /** No longer offered: only for naming what is in older bookings and workers' skills. */
   hidden: { categories: Category[]; services: Service[] };
   home: Home;
+  rules: Rules;
 };
 
 const photoUrl = (image?: string | null) => (image?.startsWith('/') ? API_URL + image : image ?? undefined);
 const split = <T,>(rows: (T & { hidden?: boolean })[]) => [rows.filter((r) => !r.hidden), rows.filter((r) => r.hidden)];
 
-/** Fetch the catalog and the home page from the backend and reshape to the app's types. */
+/** Fetch the catalog, the home page and the fees from the backend and reshape to the app's types. */
 export async function fetchCatalog(): Promise<Catalog> {
-  const [catsRes, svcsRes, homeRes] = await Promise.all([
+  const [catsRes, svcsRes, homeRes, rulesRes] = await Promise.all([
     fetch(`${API_URL}/catalog/categories?hidden=true`),
     fetch(`${API_URL}/catalog/services?hidden=true`),
     fetch(`${API_URL}/home`),
+    fetch(`${API_URL}/rules`),
   ]);
-  if (!catsRes.ok || !svcsRes.ok || !homeRes.ok) {
-    throw new Error(`Catalog request failed (${catsRes.status}/${svcsRes.status}/${homeRes.status})`);
+  if (!catsRes.ok || !svcsRes.ok || !homeRes.ok || !rulesRes.ok) {
+    throw new Error(`Catalog request failed (${catsRes.status}/${svcsRes.status}/${homeRes.status}/${rulesRes.status})`);
   }
 
   const catsJson = await catsRes.json();
   const svcsJson = await svcsRes.json();
   const home: Home = await homeRes.json();
+  const rules: Rules = await rulesRes.json();
   for (const s of home.sections) {
     if ('cards' in s) for (const c of s.cards) c.photo = photoUrl(c.photo) ?? null;
   }
@@ -64,5 +68,5 @@ export async function fetchCatalog(): Promise<Catalog> {
     return { ...service, image: photoUrl(s.image) };
   }));
 
-  return { categories, services, packages, hidden: { categories: oldCategories, services: oldServices }, home };
+  return { categories, services, packages, hidden: { categories: oldCategories, services: oldServices }, home, rules };
 }

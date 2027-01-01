@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useCan, type Area } from './access';
 import { toast, type ApiError } from './api';
 import { num, plural } from './format';
 import type { BookingStatus, PaymentStatus, WorkerStatus } from './types';
@@ -14,6 +15,9 @@ const PATHS = {
   services: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
   offers: 'M4 7h16v3.5a1.5 1.5 0 0 0 0 3V17H4v-3.5a1.5 1.5 0 0 0 0-3V7ZM14.5 7v1.5M14.5 11.25v1.5M14.5 15.5V17',
   home: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM10 7h4M10 10h4M11 18h2',
+  reports: 'M6 3h8l4 4v14H6V3ZM14 3v4h4M9 12h6M9 16h6',
+  staff: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 19c.3-3 2.4-5 5.5-5 1.3 0 2.4.3 3.3 1M17 12.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM17 16.500V21M17 19h2',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM9 19.500a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   more: 'M4 7h16M4 12h16M4 17h16',
   support: 'M4 5h16v11H9.5L5 20v-4H4V5ZM8 9.5h8M8 12.5h5',
   activity: 'M12 21a9 9 0 1 0-8.5-6M3 20v-5h5M12 7.5V12l3 2',
@@ -62,6 +66,11 @@ export function paidText(status: PaymentStatus, booking: BookingStatus) {
 }
 
 export const Rating = ({ value }: { value: number | null }) => (value ? <span className="rating"><Icon name="star" size={14} />{value}</span> : <>—</>);
+
+/** A link to another page, or only its text for staff who can't open that page. */
+export function To({ area, to, children }: { area: Area; to: string; children: ReactNode }) {
+  return useCan()(area) ? <Link to={to}>{children}</Link> : <>{children}</>;
+}
 
 // --- States
 
@@ -210,8 +219,8 @@ export function Pager({ list, total, of }: { list: List; total: number; of: stri
 }
 
 export type Column<T> = { head: string; cell: (row: T) => ReactNode; right?: boolean; /** never on two lines */ short?: boolean; /** left out on phones */ extra?: boolean };
-/** The first column is the link that opens the row; the whole row can be clicked. */
-export function DataTable<T>({ rows, columns, link, id, empty }: { rows: T[]; columns: Column<T>[]; link: (r: T) => string; id: (r: T) => string | number; empty: string }) {
+/** The first column is the link that opens the row; the whole row can be clicked. Without `link` it's only a list. */
+export function DataTable<T>({ rows, columns, link, id, empty }: { rows: T[]; columns: Column<T>[]; link?: (r: T) => string; id: (r: T) => string | number; empty: string }) {
   if (!rows.length) return <div className="state">{empty}</div>;
   const cls = (c: Column<T>) => [c.right && 'right', c.short && 'short', c.extra && 'extra'].filter(Boolean).join(' ');
   return (
@@ -220,7 +229,7 @@ export function DataTable<T>({ rows, columns, link, id, empty }: { rows: T[]; co
       <tbody>
         {rows.map((r) => (
           <tr key={id(r)}>
-            {columns.map((c, i) => <td key={c.head} className={cls(c)}>{i ? c.cell(r) : <Link to={link(r)}>{c.cell(r)}</Link>}</td>)}
+            {columns.map((c, i) => <td key={c.head} className={cls(c)}>{i || !link ? c.cell(r) : <Link to={link(r)}>{c.cell(r)}</Link>}</td>)}
           </tr>
         ))}
       </tbody>

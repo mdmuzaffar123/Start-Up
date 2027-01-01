@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.api.access import OWNER, allow, areas_of, my_areas, sees_money
 from app.api.deps import get_db
-from app.api.routes.admin import pay_to, require_admin
-from app.core.config import settings
+from app.api.routes.admin import pay_to
 from app.models.address import Address
-from app.models.admin import AdminLog, Visit
+from app.models.admin import AdminLog, Staff, Visit
 from app.models.booking import CANCELLED, CHANGEABLE, Booking
 from app.models.catalog import Service
 from app.models.message import Ticket
@@ -27,7 +27,12 @@ from app.services.jobs import busy_at
 from app.services.partners import owed_to_fixora
 from app.services.slots import IST, open_slots
 
-router = APIRouter(prefix="/admin/api", tags=["admin"], dependencies=[Depends(require_admin)])
+def _area(name: str) -> APIRouter:
+    return APIRouter(prefix="/admin/api", tags=["admin"], dependencies=[Depends(allow(name))])
+
+
+everyone = APIRouter(prefix="/admin/api", tags=["admin"])
+money_routes, booking_routes, customer_routes, worker_routes, owner_routes = (_area(a) for a in ("money", "bookings", "customers", "workers", OWNER))
 
 PAGE = 25
 MAX_DAYS = 800
@@ -50,26 +55,32 @@ def _matches(q: str, *columns) -> ColumnElement[bool]:
 # --- Dashboard
 
 
-@router.get("/dashboard", response_model=DashboardOut)
-def dashboard(start: date, end: date, db: Session = Depends(get_db)):
-    today = datetime.now(IST).date()
-    if start > end or end > today or (end - start).days > MAX_DAYS or start.year < 2020:
+def chosen_dates(start: date, end: date) -> tuple[date, date]:
+    if start > end or end > datetime.now(IST).date() or (end - start).days > MAX_DAYS or start.year < 2020:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Please choose other dates")
-    return stats.dashboard(db, start, end)
+    return start, end
 
 
-@router.get("/now", response_model=NowOut)
-def now(db: Session = Depends(get_db)):
-    return stats.right_now(db)
+@money_routes.get("/dashboard", response_model=DashboardOut)
+def dashboard(dates: tuple[date, date] = Depends(chosen_dates), db: Session = Depends(get_db)):
+    return stats.dashboard(db, *dates)
 
 
-@router.get("/log", response_model=Page[LogRow])
-def log(page: int = Query(1, ge=1), db: Session = Depends(get_db)):
+@everyone.get("/now", response_model=NowOut)
+def now(areas: set[str] = Depends(my_areas), db: Session = Depends(get_db)):
+    return stats.right_now(db, areas)
+
+
+@owner_routes.get("/log", response_model=Page[LogRow])
+def log(who: int | None = None, page: int = Query(1, ge=1), db: Session = Depends(get_db)):
+    """Everyone's changes, or one person's."""
+    where = [] if who is None else [AdminLog.admin_id == who]
     rows = db.execute(
-        select(AdminLog, User.name, User.phone).join(User, User.id == AdminLog.admin_id).order_by(AdminLog.id.desc()).limit(PAGE).offset((page - 1) * PAGE)
+        select(AdminLog, func.coalesce(Staff.name, User.name), User.phone).join(User, User.id == AdminLog.admin_id).outerjoin(Staff, Staff.phone == User.phone)
+        .where(*where).order_by(AdminLog.id.desc()).limit(PAGE).offset((page - 1) * PAGE)
     )
     return Page(
-        total=db.scalar(select(func.count()).select_from(AdminLog)),
+        total=db.scalar(select(func.count()).select_from(AdminLog).where(*where)),
         rows=[LogRow(id=r.id, admin=name or phone or "Admin", action=r.action, link=r.link, created_at=r.created_at) for r, name, phone in rows],
     )
 
@@ -99,7 +110,7 @@ BOOKING_FILTERS = {
 }
 
 
-@router.get("/bookings", response_model=Page[BookingRow])
+@booking_routes.get("/bookings", response_model=Page[BookingRow])
 def list_bookings(q: str = Query("", max_length=80), show: str = "all", page: int = Query(1, ge=1), db: Session = Depends(get_db)):
     where = BOOKING_FILTERS.get(show, BOOKING_FILTERS["all"])()
     if q.strip():
@@ -117,25 +128,25 @@ def get_booking(code: str, db: Session = Depends(get_db)) -> Booking:
     return booking
 
 
-def _detail(db: Session, b: Booking) -> BookingDetail:
+def _detail(db: Session, b: Booking, money: bool) -> BookingDetail:
     fields = ("code", "status", "history", "created_at", "date", "time", "items", "contact_name", "phone", "address", "lat", "lng", "payment_method",
-              "payment_status", "coupon", "item_total", "visit_fee", "tax", "total", "tip", "payout", "rating", "review_tags", "review", "customer_rating")
+              "payment_status", "coupon", "item_total", "visit_fee", "tax", "total", "tip", "rating", "review_tags", "review", "customer_rating")
     return BookingDetail(
         **{f: getattr(b, f) for f in fields},
         customer_id=b.user_id, worker_id=b.partner_id, worker=b.pro_name, worker_phone=b.partner.phone if b.partner else None,
-        discount=b.discount + b.method_discount, income=b.total - b.tax - b.payout,
+        discount=b.discount + b.method_discount, payout=b.payout if money else None, income=b.total - b.tax - b.payout if money else None,
         payments=[PaymentRow.model_validate(p) for p in db.scalars(select(Payment).where(Payment.booking_id == b.id, Payment.status.not_in(["created", "expired"])).order_by(Payment.id))],
         tickets=[TicketRow.model_validate(t) for t in db.scalars(select(Ticket).where(Ticket.booking_code == b.code).order_by(Ticket.id.desc()))],
         slots=open_slots() if b.status in CHANGEABLE else {},
     )
 
 
-@router.get("/bookings/{code}", response_model=BookingDetail)
-def one_booking(booking: Booking = Depends(get_booking), db: Session = Depends(get_db)):
-    return _detail(db, booking)
+@booking_routes.get("/bookings/{code}", response_model=BookingDetail)
+def one_booking(booking: Booking = Depends(get_booking), money: bool = Depends(sees_money), db: Session = Depends(get_db)):
+    return _detail(db, booking, money)
 
 
-@router.get("/bookings/{code}/workers", response_model=list[WorkerChoice])
+@booking_routes.get("/bookings/{code}/workers", response_model=list[WorkerChoice])
 def who_can_do_it(booking: Booking = Depends(get_booking), db: Session = Depends(get_db)):
     """Approved workers with every skill this booking needs: free ones first, then nearest and best rated."""
     needed = set(db.scalars(select(Service.category_slug).where(Service.id.in_([i.service_id for i in booking.items]))))
@@ -154,25 +165,25 @@ def who_can_do_it(booking: Booking = Depends(get_booking), db: Session = Depends
     return sorted(found, key=lambda w: (w.busy, not w.online, w.km if w.km is not None else 999, -(w.rating or 0), -w.jobs))[:50]
 
 
-@router.post("/bookings/{code}/assign", response_model=BookingDetail)
-def assign(body: AssignIn, booking: Booking = Depends(get_booking), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+@booking_routes.post("/bookings/{code}/assign", response_model=BookingDetail)
+def assign(body: AssignIn, booking: Booking = Depends(get_booking), admin: User = Depends(allow("bookings")), money: bool = Depends(sees_money), db: Session = Depends(get_db)):
     partner = db.get(Partner, body.partner_id)
     if not partner:
         raise _not_found("Worker")
     bookings.assign(db, booking, partner, lambda: record(db, admin, f"Gave {booking.code} to {partner.name}", f"/bookings/{booking.code}"))
-    return _detail(db, booking)
+    return _detail(db, booking, money)
 
 
-@router.post("/bookings/{code}/move", response_model=BookingDetail)
-def move(body: MoveIn, booking: Booking = Depends(get_booking), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+@booking_routes.post("/bookings/{code}/move", response_model=BookingDetail)
+def move(body: MoveIn, booking: Booking = Depends(get_booking), admin: User = Depends(allow("bookings")), money: bool = Depends(sees_money), db: Session = Depends(get_db)):
     bookings.reschedule(db, booking, body.date, body.time, lambda: record(db, admin, f"Moved {booking.code} to {body.date:%d %b} at {body.time}", f"/bookings/{booking.code}"))
-    return _detail(db, booking)
+    return _detail(db, booking, money)
 
 
-@router.post("/bookings/{code}/cancel", response_model=BookingDetail)
-def cancel(booking: Booking = Depends(get_booking), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+@booking_routes.post("/bookings/{code}/cancel", response_model=BookingDetail)
+def cancel(booking: Booking = Depends(get_booking), admin: User = Depends(allow("bookings")), money: bool = Depends(sees_money), db: Session = Depends(get_db)):
     bookings.cancel(db, booking, lambda: record(db, admin, f"Cancelled {booking.code}", f"/bookings/{booking.code}"))
-    return _detail(db, booking)
+    return _detail(db, booking, money)
 
 
 # --- Customers
@@ -202,7 +213,7 @@ def _customer(user: User, n: int, spent: int, last: date | None) -> dict:
     )
 
 
-@router.get("/customers", response_model=Page[CustomerRow])
+@customer_routes.get("/customers", response_model=Page[CustomerRow])
 def list_customers(q: str = Query("", max_length=80), sort: str = "newest", page: int = Query(1, ge=1), db: Session = Depends(get_db)):
     query, columns = _customers()
     if q.strip():
@@ -236,15 +247,15 @@ def _customer_detail(db: Session, user: User) -> CustomerDetail:
     )
 
 
-@router.get("/customers/{user_id}", response_model=CustomerDetail)
+@customer_routes.get("/customers/{user_id}", response_model=CustomerDetail)
 def one_customer(user: User = Depends(get_customer), db: Session = Depends(get_db)):
     return _customer_detail(db, user)
 
 
-@router.post("/customers/{user_id}/block", response_model=CustomerDetail)
-def block(user: User = Depends(get_customer), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+@customer_routes.post("/customers/{user_id}/block", response_model=CustomerDetail)
+def block(user: User = Depends(get_customer), admin: User = Depends(allow("customers")), db: Session = Depends(get_db)):
     """They are logged out, and can't log in again. Bookings they made stay as they are."""
-    if user.phone in settings.admin_phones:
+    if areas_of(db, user.phone) is not None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't block an admin")
     if db.get(Partner, user.id):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "They also work with Fixora. Block them on the Workers page.")
@@ -255,8 +266,8 @@ def block(user: User = Depends(get_customer), admin: User = Depends(require_admi
     return _customer_detail(db, user)
 
 
-@router.post("/customers/{user_id}/unblock", response_model=CustomerDetail)
-def unblock(user: User = Depends(get_customer), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+@customer_routes.post("/customers/{user_id}/unblock", response_model=CustomerDetail)
+def unblock(user: User = Depends(get_customer), admin: User = Depends(allow("customers")), db: Session = Depends(get_db)):
     if user.blocked_at:
         user.blocked_at = None
         record(db, admin, f"Unblocked customer {user.name or user.phone or user.login_email}", f"/customers/{user.id}")
@@ -276,52 +287,58 @@ def _work(db: Session) -> dict[int, tuple[int, int, float | None]]:
     return {who: (n, int(earned), rating and round(float(rating), 1)) for who, n, earned, rating in rows}
 
 
-def _worker(p: Partner, work: dict, owed: dict[int, int]) -> dict:
+def _worker(p: Partner, work: dict, owed: dict[int, int], money: bool) -> dict:
     jobs, earned, rating = work.get(p.user_id, (0, 0, None))
     return dict(
         user_id=p.user_id, name=p.name, phone=p.phone, trades=p.trades, status=p.status, online=p.online and p.status == "approved",
-        pincode=p.pincode, joined=p.consented_at, jobs=jobs, earned=earned, rating=rating, owed=owed.get(p.user_id, 0),
+        pincode=p.pincode, joined=p.consented_at, jobs=jobs, rating=rating,
+        earned=earned if money else None, owed=owed.get(p.user_id, 0) if money else None,
     )
 
 
 WORKER_ORDER = {"newest": None, "jobs": "jobs", "rating": "rating", "earned": "earned"}
 
 
-@router.get("/workers", response_model=Page[WorkerRow])
-def list_workers(q: str = Query("", max_length=80), show: str = "approved", sort: str = "newest", page: int = Query(1, ge=1), db: Session = Depends(get_db)):
+@worker_routes.get("/workers", response_model=Page[WorkerRow])
+def list_workers(q: str = Query("", max_length=80), show: str = "approved", sort: str = "newest", page: int = Query(1, ge=1), money: bool = Depends(sees_money), db: Session = Depends(get_db)):
     owed = owed_to_fixora(db)
     where = []
-    if show == "to_pay":
+    if show == "to_pay" and money:
         where.append(Partner.user_id.in_([who for who, n in owed.items() if n < 0]))
     elif show in ("pending", "approved", "rejected"):
         where.append(Partner.status == show)
     if q.strip():
         where.append(_matches(q, Partner.name, Partner.phone, Partner.pincode))
     work = _work(db)
-    rows = [WorkerRow(**_worker(p, work, owed)) for p in db.scalars(select(Partner).where(*where).order_by(Partner.consented_at.desc(), Partner.user_id.desc()))]
+    rows = [WorkerRow(**_worker(p, work, owed, money)) for p in db.scalars(select(Partner).where(*where).order_by(Partner.consented_at.desc(), Partner.user_id.desc()))]
     if by := WORKER_ORDER.get(sort):
         rows.sort(key=lambda r: getattr(r, by) or 0, reverse=True)
-    if show == "to_pay":
+    if show == "to_pay" and money:
         rows.sort(key=lambda r: r.owed)
     return Page(total=len(rows), rows=rows[(page - 1) * PAGE : page * PAGE])
 
 
-@router.get("/workers/{user_id}", response_model=WorkerDetail)
-def one_worker(user_id: int, db: Session = Depends(get_db)):
+@worker_routes.get("/workers/{user_id}", response_model=WorkerDetail)
+def one_worker(user_id: int, money: bool = Depends(sees_money), db: Session = Depends(get_db)):
     p = db.get(Partner, user_id)
     if not p:
         raise _not_found("Worker")
     bank = db.get(PartnerBank, user_id)
-    row = _worker(p, _work(db), owed_to_fixora(db, user_id))
+    row = _worker(p, _work(db), owed_to_fixora(db, user_id), money)
     mine = Booking.partner_id == user_id
     return WorkerDetail(
         **row, experience_years=p.experience_years, aadhaar_last4=p.aadhaar_last4, travel_km=p.travel_km, training=len(p.training_done),
-        pay_to=pay_to(bank) if bank and row["owed"] < 0 else "", has_bank=bank is not None,
+        pay_to=pay_to(bank) if bank and money and row["owed"] < 0 else "", has_bank=bank is not None,
         helpers=[HelperRow.model_validate(h) for h in db.scalars(select(Helper).where(Helper.partner_id == user_id).order_by(Helper.id))],
         jobs_list=_rows(db, mine),
-        settlements=[SettlementRow.model_validate(s) for s in db.scalars(select(Settlement).where(Settlement.partner_id == user_id).order_by(Settlement.id.desc()).limit(30))],
+        settlements=[SettlementRow.model_validate(s) for s in db.scalars(select(Settlement).where(Settlement.partner_id == user_id).order_by(Settlement.id.desc()).limit(30))] if money else [],
         reviews=[
             ReviewRow(code=b.code, rating=b.rating, review=b.review, tags=b.review_tags, date=b.date)
             for b in db.scalars(select(Booking).where(mine, Booking.rating.is_not(None)).order_by(Booking.id.desc()).limit(20))
         ],
     )
+
+
+router = APIRouter()
+for part in (everyone, money_routes, booking_routes, customer_routes, worker_routes, owner_routes):
+    router.include_router(part)

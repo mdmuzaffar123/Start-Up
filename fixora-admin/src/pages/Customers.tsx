@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useCan } from '../access';
 import { useChange, useLoad } from '../api';
 import { date, inr, momentDate, num, phone } from '../format';
 import type { CustomerDetail, CustomerRow, Page } from '../types';
@@ -42,6 +43,7 @@ export function Customers() {
 
 function CustomerPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const { data: c, error, retry } = useLoad<CustomerDetail>(`/customers/${encodeURIComponent(id)}`);
+  const can = useCan();
   const { run, busy } = useChange();
   const [asking, setAsking] = useState(false);
   return (
@@ -59,7 +61,7 @@ function CustomerPanel({ id, onClose }: { id: string; onClose: () => void }) {
             ['Rating from workers', <Rating value={c.rating} />],
             ['Addresses', c.addresses.length ? c.addresses.map((a, i) => <div key={i}>{a}</div>) : '—'],
           ]} />
-          <Section title="Bookings"><DataTable rows={c.jobs} id={(b) => b.code} link={(b) => `/bookings/${b.code}`} columns={bookingColumns.filter((x) => x.head !== 'Customer' && x.head !== 'Worker')} empty="None yet." /></Section>
+          <Section title="Bookings"><DataTable rows={c.jobs} id={(b) => b.code} link={can('bookings') ? (b) => `/bookings/${b.code}` : undefined} columns={bookingColumns.filter((x) => x.head !== 'Customer' && x.head !== 'Worker')} empty="None yet." /></Section>
           {c.walletHistory.length > 0 && (
             <Section title="Wallet"><ul className="lines">{c.walletHistory.map((w, i) => <li key={i}><span>{w.label}<small>{momentDate(w.createdAt)}</small></span><b>{w.amount > 0 && '+'}{inr(w.amount)}</b></li>)}</ul></Section>
           )}

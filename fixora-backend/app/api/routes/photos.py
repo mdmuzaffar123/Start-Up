@@ -4,8 +4,8 @@ import hashlib
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.api.access import allow
 from app.api.deps import get_db
-from app.api.routes.admin import require_admin
 from app.models.photo import Photo
 
 router = APIRouter(tags=["photos"])
@@ -38,7 +38,7 @@ async def _jpeg(request: Request) -> bytes:
     return bytes(data)
 
 
-@router.post("/admin/api/photos", dependencies=[Depends(require_admin)])
+@router.post("/admin/api/photos", dependencies=[Depends(allow("app"))])
 def add_photo(data: bytes = Depends(_jpeg), db: Session = Depends(get_db)) -> dict[str, str]:
     id = hashlib.sha256(data).hexdigest()[:32]
     if not db.get(Photo, id):

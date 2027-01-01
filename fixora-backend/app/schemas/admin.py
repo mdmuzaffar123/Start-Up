@@ -66,16 +66,19 @@ class AdminRefund(CamelModel):
     provider_payment: str | None
 
 
-class AdminOut(CamelModel):
+class SupportOut(CamelModel):
+    helpers: list[AdminHelper]  # waiting to be checked
+    tickets: list[AdminTicket]
+    refunds: list[AdminRefund]  # that failed
+
+
+class AdminOut(SupportOut):
     customers: int
     bookings_total: int
     completed: int
     revenue: int  # paid by customers for finished jobs, before paying workers
     partners: list[AdminPartner]
-    helpers: list[AdminHelper]  # waiting to be checked
     bookings: list[AdminBooking]
-    tickets: list[AdminTicket]
-    refunds: list[AdminRefund]
 
 
 class ReplyIn(CamelModel):

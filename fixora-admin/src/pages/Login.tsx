@@ -23,12 +23,12 @@ export function Login() {
         setCode(answer.dev_code ?? '');
       } else {
         const { access_token } = await request<{ access_token: string }>('/auth/verify-otp', { body: { phone: number, code }, as: null });
-        await request('/admin/api/log', { as: access_token }); // refused unless they're an admin
+        await request('/admin/api/me', { as: access_token }); // refused unless they're an admin
         logIn(access_token);
       }
     } catch (e) {
       const text = (e as Error).message;
-      setError(text === "This number isn't an admin" ? `${text}. To allow it, add ${number} to ADMIN_PHONES in fixora-backend/.env and restart the backend.` : text);
+      setError(text === "This number isn't an admin" ? `${number} can’t use this website. Staff: ask the owner to add you on the Staff page. Owner: add your number to ADMIN_PHONES in fixora-backend/.env and restart the backend.` : text);
     } finally {
       setBusy(false);
     }
@@ -59,6 +59,7 @@ export function Login() {
             <button type="button" className="link" onClick={() => (setSent(null), setError(''))}>Use another number</button>
           </>
         )}
+        {DEMO && !sent && <p className="hint">To see what staff see, use 6000000002 (answers customers) or 6000000003 (does the accounts).</p>}
         {error && <p className="error" role="alert">{error}</p>}
       </form>
     </div>

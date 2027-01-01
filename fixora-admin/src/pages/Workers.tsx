@@ -1,27 +1,30 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useCan } from '../access';
 import { useChange, useLoad, useTradeNames } from '../api';
 import { date, inr, momentDate, num, phone, plural } from '../format';
 import type { Page, WorkerDetail, WorkerRow } from '../types';
 import { Badge, Call, Confirm, DataTable, Facts, Failed, Loading, Modal, Pager, Rating, Search, Section, Tabs, useList, WorkerBadge } from '../ui';
 import { bookingColumns } from './Bookings';
 
+const owed = (w: WorkerRow) => w.owed ?? 0;
 const money = (owed: number) => (owed < 0 ? `Pay them ${inr(-owed)}` : owed > 0 ? `They owe ${inr(owed)}` : 'Settled');
 
 export function Workers() {
   const { id } = useParams();
   const go = useNavigate();
   const trades = useTradeNames();
+  const pays = useCan()('money');
   const list = useList({ q: '', show: 'approved', sort: 'newest', page: '1' });
   const { data, error, loading, retry } = useLoad<Page<WorkerRow>>(`/workers?${list.query}`);
   return (
     <>
       <div className="page-head"><h1>Workers</h1></div>
       <div className="filters">
-        <Tabs list={list} name="show" label="Which workers" options={[['approved', 'Approved'], ['pending', 'Waiting'], ['to_pay', 'To pay'], ['rejected', 'Blocked'], ['all', 'All']]} />
+        <Tabs list={list} name="show" label="Which workers" options={[['approved', 'Approved'], ['pending', 'Waiting'], ...(pays ? [['to_pay', 'To pay'] as [string, string]] : []), ['rejected', 'Blocked'], ['all', 'All']]} />
         <label className="sort">Order
           <select value={list.get('sort')} onChange={(e) => list.set('sort', e.target.value)} disabled={list.get('show') === 'to_pay'}>
-            <option value="newest">Newest</option><option value="jobs">Most jobs</option><option value="earned">Earned most</option><option value="rating">Best rated</option>
+            <option value="newest">Newest</option><option value="jobs">Most jobs</option>{pays && <option value="earned">Earned most</option>}<option value="rating">Best rated</option>
           </select>
         </label>
         <Search list={list} label="Name, phone or PIN code" />
@@ -35,7 +38,7 @@ export function Workers() {
               { head: 'Status', cell: (w) => <WorkerBadge status={w.status} /> },
               { head: 'Rating', cell: (w) => <Rating value={w.rating} />, extra: true },
               { head: 'Jobs', cell: (w) => num(w.jobs), right: true, extra: true },
-              { head: 'Earned', cell: (w) => <>{inr(w.earned)}<small className={w.owed < 0 ? 'alert' : ''}>{money(w.owed)}</small></>, right: true },
+              ...(pays ? [{ head: 'Earned', cell: (w: WorkerRow) => <>{inr(w.earned ?? 0)}<small className={owed(w) < 0 ? 'alert' : ''}>{money(owed(w))}</small></>, right: true }] : []),
             ]} />
             <Pager list={list} total={data.total} of="worker" />
           </>
@@ -49,6 +52,7 @@ export function Workers() {
 function WorkerPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const { data: w, error, retry } = useLoad<WorkerDetail>(`/workers/${encodeURIComponent(id)}`);
   const trades = useTradeNames();
+  const can = useCan();
   const { run, busy } = useChange();
   const [asking, setAsking] = useState<'reject' | 'pay' | null>(null);
   const decide = async (what: 'approve' | 'reject', done: string) => (await run(`/partners/${id}/${what}`, {}, done)) && setAsking(null);
@@ -56,16 +60,16 @@ function WorkerPanel({ id, onClose }: { id: string; onClose: () => void }) {
     <Modal side title={w ? <>{w.name} <WorkerBadge status={w.status} /></> : 'Worker'} onClose={onClose}>
       {error && !w ? <Failed error={error} retry={retry} /> : !w ? <Loading /> : (
         <>
-          {(w.status !== 'approved' || w.owed < 0) && (
+          {(w.status !== 'approved' || owed(w) < 0) && (
             <div className="actions">
               {w.status !== 'approved' && <button className="btn main" disabled={busy} onClick={() => decide('approve', `${w.name} can take jobs now`)}>{w.status === 'pending' ? 'Approve' : 'Unblock'}</button>}
               {w.status === 'pending' && <button className="btn danger" onClick={() => setAsking('reject')}>Reject</button>}
-              {w.owed < 0 && <button className={`btn${w.status === 'approved' ? ' main' : ''}`} onClick={() => setAsking('pay')}>Pay {inr(-w.owed)}</button>}
+              {owed(w) < 0 && <button className={`btn${w.status === 'approved' ? ' main' : ''}`} onClick={() => setAsking('pay')}>Pay {inr(-owed(w))}</button>}
             </div>
           )}
-          <div className="numbers"><div><strong>{num(w.jobs)}</strong>jobs done</div><div><strong>{inr(w.earned)}</strong>earned</div><div><strong><Rating value={w.rating} /></strong>rating</div></div>
+          <div className="numbers"><div><strong>{num(w.jobs)}</strong>jobs done</div>{w.earned !== null && <div><strong>{inr(w.earned)}</strong>earned</div>}<div><strong><Rating value={w.rating} /></strong>rating</div></div>
           <Facts rows={[
-            ['Money', money(w.owed)],
+            ...(w.owed !== null ? [['Money', money(w.owed)] as [string, string]] : []),
             ['Phone', <Call to={w.phone}>{phone(w.phone)}</Call>],
             ['Work', trades(w.trades)],
             ['Experience', plural(w.experienceYears, 'year')],
@@ -84,7 +88,7 @@ function WorkerPanel({ id, onClose }: { id: string; onClose: () => void }) {
               ))}</ul>
             </Section>
           )}
-          <Section title="Jobs"><DataTable rows={w.jobsList} id={(b) => b.code} link={(b) => `/bookings/${b.code}`} columns={bookingColumns.filter((x) => x.head !== 'Customer' && x.head !== 'Worker')} empty="None yet." /></Section>
+          <Section title="Jobs"><DataTable rows={w.jobsList} id={(b) => b.code} link={can('bookings') ? (b) => `/bookings/${b.code}` : undefined} columns={bookingColumns.filter((x) => x.head !== 'Customer' && x.head !== 'Worker')} empty="None yet." /></Section>
           {w.reviews.length > 0 && (
             <Section title="Reviews"><ul className="lines">{w.reviews.map((r) => <li key={r.code}><span><Rating value={r.rating} /> {r.review || r.tags.join(', ')}<small>{date(r.date)}</small></span></li>)}</ul></Section>
           )}
@@ -105,7 +109,7 @@ function WorkerPanel({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function Pay({ w, busy, onPay, onClose }: { w: WorkerDetail; busy: boolean; onPay: (amount: number, reference: string) => void; onClose: () => void }) {
-  const [amount, setAmount] = useState(String(-w.owed));
+  const [amount, setAmount] = useState(String(-owed(w)));
   const [reference, setReference] = useState('');
   const submit = (e: FormEvent) => (e.preventDefault(), onPay(+amount, reference.trim()));
   return (
@@ -114,7 +118,7 @@ function Pay({ w, busy, onPay, onClose }: { w: WorkerDetail; busy: boolean; onPa
         <p>1. Send the money from your bank or UPI app to:</p>
         <p className="pay-to">{w.payTo || 'They have not added bank details yet. Call them to ask.'}</p>
         <p>2. Then save it here, so both of you have a record. This page doesn’t send money.</p>
-        <label>Amount in ₹<input type="number" min="1" max={-w.owed} step="1" required value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label>Amount in ₹<input type="number" min="1" max={-owed(w)} step="1" required value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label>Reference number from your bank app<input required minLength={4} maxLength={50} value={reference} onChange={(e) => setReference(e.target.value)} autoComplete="off" /></label>
         <footer>
           <button type="button" className="btn" onClick={onClose}>Go back</button>

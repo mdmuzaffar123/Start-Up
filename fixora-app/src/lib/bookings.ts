@@ -23,6 +23,8 @@ export type Booking = Slot & {
   visitFee: number;
   discount: number;
   tax: number;
+  /** As it was when they booked. */
+  gstPercent: number;
   methodDiscount: number;
   total: number;
   tip: number;

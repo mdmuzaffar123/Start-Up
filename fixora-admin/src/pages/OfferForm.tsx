@@ -73,9 +73,8 @@ export function OfferForm({ offer, data, onClose }: { offer?: AdminOffer; data: 
       {offer && (
         <Facts rows={[
           ['Used', `${plural(offer.uses, 'time')}${offer.totalUses ? ` of ${num(offer.totalUses)}` : ''}`],
-          ['Given off', `${inr(offer.given)} on ${plural(offer.jobs, 'finished job')}`],
-          ['Customers paid', inr(offer.sales)],
-          ['Fixora earned', inr(offer.income)],
+          ['Finished jobs', num(offer.jobs)],
+          ...(offer.given === null ? [] : [['Given off', inr(offer.given)], ['Customers paid', inr(offer.sales ?? 0)], ['Fixora earned', inr(offer.income ?? 0)]] as [string, string][]),
         ]} />
       )}
       <form className="editor" onSubmit={save} noValidate>

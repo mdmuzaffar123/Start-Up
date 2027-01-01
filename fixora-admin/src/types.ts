@@ -6,7 +6,7 @@ export type Totals = {
 };
 export type Bucket = { key: string; sales: number; workers: number; gst: number; income: number; jobs: number; newCustomers: number; visitors: number };
 export type RankRow = { name: string; jobs: number; amount: number };
-export type By = 'hour' | 'day' | 'month';
+export type By = 'hour' | 'day' | 'week' | 'month';
 export type DashboardData = { by: By; totals: Totals; before: Totals; buckets: Bucket[]; services: RankRow[]; areas: RankRow[] };
 
 export type BookingStatus = 'confirmed' | 'assigned' | 'on_the_way' | 'in_progress' | 'completed' | 'cancelled';
@@ -31,7 +31,8 @@ export type BookingDetail = {
   customerId: number; contactName: string; phone: string; address: string; lat: number | null; lng: number | null;
   workerId: number | null; worker: string | null; workerPhone: string | null;
   paymentMethod: string; paymentStatus: PaymentStatus; coupon: string | null;
-  itemTotal: number; visitFee: number; discount: number; tax: number; total: number; tip: number; payout: number; income: number;
+  itemTotal: number; visitFee: number; discount: number; tax: number; total: number; tip: number;
+  payout: number | null; income: number | null; // null for staff who don't see money
   rating: number | null; reviewTags: string[]; review: string; customerRating: number | null;
   payments: { purpose: string; amount: number; status: string; provider: string; createdAt: string }[];
   tickets: Ticket[]; slots: Record<string, string[]>;
@@ -49,13 +50,29 @@ export type CustomerDetail = CustomerRow & {
 export type WorkerStatus = 'pending' | 'approved' | 'rejected';
 export type WorkerRow = {
   userId: number; name: string; phone: string; trades: string[]; status: WorkerStatus; online: boolean; pincode: string; joined: string;
-  jobs: number; earned: number; rating: number | null; owed: number; // to Fixora; negative: we owe them
+  jobs: number; rating: number | null;
+  earned: number | null; owed: number | null; // owed to Fixora; negative: we owe them. Both null for staff who don't see money
 };
 export type WorkerDetail = WorkerRow & {
   experienceYears: number; aadhaarLast4: string; travelKm: number; training: number; payTo: string; hasBank: boolean;
   helpers: { id: number; name: string; phone: string; status: WorkerStatus }[]; jobsList: BookingRow[];
   settlements: { amount: number; note: string; createdAt: string }[]; reviews: { code: string; rating: number; review: string; tags: string[]; date: string }[];
 };
+
+export type Me = { name: string; phone: string; areas: string[] };
+export type StaffRow = { id: number; name: string; phone: string; areas: string[]; off: boolean; createdAt: string; userId: number | null; changes: number; lastChange: string | null };
+export type Team = { owners: { name: string; phone: string }[]; staff: StaffRow[] };
+export type SettingsRules = {
+  visitFee: number; gstPercent: number; platformFeePercent: number; plusPercent: number; plusMax: number; plusPrice3m: number; plusPrice12m: number;
+  referralReward: number; onlineCashback: number; companyName: string; companyAddress: string; companyGstin: string;
+};
+/** `recent` is about the jobs finished in the last 30 days. */
+export type SettingsData = { rules: SettingsRules; recent: { jobs: number; itemTotal: number; withVisitFee: number } };
+
+export type Cell = string | number | null;
+export type ReportColumn = { label: string; kind: 'text' | 'day' | 'money' | 'number' | 'percent' | 'rating' };
+export type ReportTable = { title: string; note: string; columns: ReportColumn[]; rows: Cell[][]; total: Cell[] | null };
+export type Report = { tables: ReportTable[]; by: By | null; buckets: Bucket[] };
 
 export type LogRow = { id: number; admin: string; action: string; link: string; createdAt: string };
 export type Support = {
@@ -78,7 +95,8 @@ export type AdminOffer = {
   code: string; title: string; detail: string; percent: number | null; maxOff: number | null; amount: number | null; minSpend: number; categorySlug: string | null;
   firstBooking: boolean; perCustomer: number | null; totalUses: number | null; startsOn: string | null; endsOn: string | null; listed: boolean;
   state: 'running' | 'planned' | 'paused' | 'ended' | 'used_up';
-  uses: number; jobs: number; given: number; sales: number; income: number; // all but `uses` count finished jobs
+  uses: number; jobs: number; // finished ones, and their money (null for staff who don't see it)
+  given: number | null; sales: number | null; income: number | null;
 };
 
 /** The app's home page: fixora-backend/app/schemas/home.py. `photo` is a name, a path, or null for the photo of what the card opens. */

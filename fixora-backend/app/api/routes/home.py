@@ -6,8 +6,8 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.access import allow
 from app.api.deps import get_db
-from app.api.routes.admin import require_admin
 from app.api.routes.admin_catalog import _bad, _check_photo, _find
 from app.models.catalog import Category, Service
 from app.models.coupon import Coupon
@@ -19,7 +19,7 @@ from app.services.audit import record
 from app.services.home import home
 
 router = APIRouter(prefix="/home", tags=["home"])
-admin_router = APIRouter(prefix="/admin/api/home", tags=["admin"], dependencies=[Depends(require_admin)])
+admin_router = APIRouter(prefix="/admin/api/home", tags=["admin"], dependencies=[Depends(allow("app"))])
 
 UNTITLED = {"greeting": "the greeting", "cards": "the photos at the top", "categories": "the categories", "ac": "the AC card"}
 ALWAYS = ("greeting", "categories")  # the page makes no sense without them
@@ -69,7 +69,7 @@ def _checked(db: Session, kind: str, body: SectionIn, before: dict) -> dict:
 
 
 @admin_router.post("/order", status_code=status.HTTP_204_NO_CONTENT)
-def set_order(body: OrderIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def set_order(body: OrderIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     """Every section that can move, in its new order."""
     rows = {r.id: r for r in db.scalars(select(HomeSection).where(HomeSection.kind.not_in(TOP)))}
     if sorted(body.ids) != sorted(rows):
@@ -81,7 +81,7 @@ def set_order(body: OrderIn, admin: User = Depends(require_admin), db: Session =
 
 
 @admin_router.post("/sections", status_code=status.HTTP_201_CREATED)
-def add_section(body: SectionIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict[str, str]:
+def add_section(body: SectionIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)) -> dict[str, str]:
     """A new row of services, at the end."""
     content = _checked(db, "services", body, {})
     last = db.scalar(select(func.max(HomeSection.sort))) or 0
@@ -93,7 +93,7 @@ def add_section(body: SectionIn, admin: User = Depends(require_admin), db: Sessi
 
 
 @admin_router.post("/sections/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def edit_section(id: str, body: SectionIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def edit_section(id: str, body: SectionIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     section = _find(db, HomeSection, id)
     content = _checked(db, section.kind, body, section.content)
     title, note = ("", "") if section.kind in UNTITLED else (body.title, body.note)
@@ -106,7 +106,7 @@ def edit_section(id: str, body: SectionIn, admin: User = Depends(require_admin),
 
 
 @admin_router.post("/sections/{id}/{action}", status_code=status.HTTP_204_NO_CONTENT)
-def show_section(id: str, action: str, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def show_section(id: str, action: str, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     section = _find(db, HomeSection, id)
     if action not in ("hide", "show"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")

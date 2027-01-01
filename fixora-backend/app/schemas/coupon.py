@@ -62,6 +62,6 @@ class AdminCoupon(CouponOut):
     state: Literal["running", "planned", "paused", "ended", "used_up"]
     uses: int = 0  # bookings, without cancelled ones
     jobs: int = 0  # finished ones, and what they brought:
-    given: int = 0  # taken off
-    sales: int = 0  # paid by customers
-    income: int = 0  # kept by Fixora, after the discount
+    given: int | None = 0  # taken off; None, like the next two, for staff who don't see money
+    sales: int | None = 0  # paid by customers
+    income: int | None = 0  # kept by Fixora, after the discount

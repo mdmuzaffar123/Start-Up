@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useChange, useLoad } from '../api';
 import { PARTS } from '../charts';
 import { clock, dateDay, dateShort, inr, moment, phone } from '../format';
 import type { BookingDetail, BookingRow, BookingStatus, Page, WorkerChoice } from '../types';
-import { BookingBadge, Call, Confirm, DataTable, Facts, Failed, Loading, Modal, Pager, paidText, Rating, Search, Section, Tabs, useList, type Column } from '../ui';
+import { BookingBadge, Call, Confirm, DataTable, Facts, Failed, Loading, Modal, Pager, paidText, Rating, Search, Section, Tabs, To, useList, type Column } from '../ui';
 import { Tickets } from './Support';
 
 export const bookingColumns: Column<BookingRow>[] = [
@@ -50,6 +50,7 @@ function BookingPanel({ code, onClose }: { code: string; onClose: () => void }) 
   const { run, busy } = useChange();
   const [asking, setAsking] = useState<'worker' | 'move' | 'cancel' | null>(null);
   const change = async (path: string, body: object, done: string) => (await run(`/bookings/${encodeURIComponent(code)}/${path}`, body, done)) && setAsking(null);
+  const shares = b && b.income !== null && b.payout !== null && { income: b.income, workers: b.payout, gst: b.tax };
   const open = b?.status === 'confirmed' || b?.status === 'assigned';
 
   return (
@@ -65,30 +66,30 @@ function BookingPanel({ code, onClose }: { code: string; onClose: () => void }) 
           )}
           <Facts rows={[
             ['Visit', `${dateDay(b.date)} at ${clock(b.time)}`],
-            ['Customer', <><Link to={`/customers/${b.customerId}`}>{b.contactName}</Link> · <Call to={b.phone}>{phone(b.phone)}</Call></>],
+            ['Customer', <><To area="customers" to={`/customers/${b.customerId}`}>{b.contactName}</To> · <Call to={b.phone}>{phone(b.phone)}</Call></>],
             ['Address', <>{b.address}{b.lat !== null && <> · <a href={`https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lng}`} target="_blank" rel="noreferrer">Map</a></>}</>],
-            ['Worker', b.workerId ? <><Link to={`/workers/${b.workerId}`}>{b.worker}</Link>{b.workerPhone && <> · <Call to={b.workerPhone}>{phone(b.workerPhone)}</Call></>}</> : 'Nobody yet'],
+            ['Worker', b.workerId ? <><To area="workers" to={`/workers/${b.workerId}`}>{b.worker}</To>{b.workerPhone && <> · <Call to={b.workerPhone}>{phone(b.workerPhone)}</Call></>}</> : 'Nobody yet'],
           ]} />
 
           <Section title="The bill">
             <table className="bill"><tbody>
               {b.items.map((i, n) => <tr key={n}><td>{i.name}{i.package && `, ${i.package}`}{i.qty > 1 && ` × ${i.qty}`}</td><td>{inr(i.price * i.qty)}</td></tr>)}
               <tr><td>Visit fee</td><td>{inr(b.visitFee)}</td></tr>
-              {b.discount > 0 && <tr><td>Discount{b.coupon && <> (<Link to={`/offers/${b.coupon}`}>{b.coupon}</Link>)</>}</td><td>{inr(-b.discount)}</td></tr>}
+              {b.discount > 0 && <tr><td>Discount{b.coupon && <> (<To area="app" to={`/offers/${b.coupon}`}>{b.coupon}</To>)</>}</td><td>{inr(-b.discount)}</td></tr>}
               <tr><td>GST</td><td>{inr(b.tax)}</td></tr>
               <tr className="sum"><td>Customer pays <small>{paidText(b.paymentStatus, b.status)}</small></td><td>{inr(b.total)}</td></tr>
             </tbody></table>
           </Section>
 
-          {b.status !== 'cancelled' && (
+          {b.status !== 'cancelled' && shares && (
             <Section title={b.status === 'completed' ? 'Who got what' : 'Who will get what'}>
               <div className="share" aria-hidden>{PARTS.map((p) => {
-                const v = { income: b.income, workers: b.payout, gst: b.tax }[p.key];
+                const v = shares[p.key];
                 return v > 0 && <i key={p.key} style={{ flexGrow: v, background: p.color }} />;
               })}</div>
-              <ul className="shares">{PARTS.map((p) => <li key={p.key}><i style={{ background: p.color }} />{p.label}<b>{inr({ income: b.income, workers: b.payout, gst: b.tax }[p.key])}</b></li>)}</ul>
+              <ul className="shares">{PARTS.map((p) => <li key={p.key}><i style={{ background: p.color }} />{p.label}<b>{inr(shares[p.key])}</b></li>)}</ul>
               {b.tip > 0 && <p className="hint">The worker also got a tip of {inr(b.tip)}.</p>}
-              {b.income < 0 && <p className="hint">Fixora paid for the discount, so it loses money on this one.</p>}
+              {shares.income < 0 && <p className="hint">Fixora paid for the discount, so it loses money on this one.</p>}
             </Section>
           )}
 

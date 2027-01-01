@@ -16,7 +16,7 @@ from app.services import bookings, coupons, payments, wallet
 from app.services.jobs import stamp
 from app.services.notify import notify
 from app.services.offer import on_offer
-from app.services.pricing import compute_bill, partner_payout
+from app.services.pricing import compute_bill, partner_payout, rules
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -87,7 +87,8 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
             raise
         coupon_off = coupons.discount(db, coupon, [(slug, i.price * i.qty) for i, slug in priced])
 
-    bill = compute_bill(sum(i.price * i.qty for i in items), coupon_off, user.is_plus)
+    now = rules(db)
+    bill = compute_bill(now, sum(i.price * i.qty for i in items), coupon_off, user.is_plus)
     if bill.total != body.expected_total:
         raise _conflict(f"The price has changed to ₹{bill.total:,}. Please check your cart and confirm again.")
 
@@ -109,10 +110,11 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
         item_total=bill.item_total,
         visit_fee=bill.visit_fee,
         discount=bill.discount,
+        gst_percent=now.gst_percent,
         tax=bill.tax,
         method_discount=0,
         total=bill.total,
-        payout=partner_payout(bill.item_total),
+        payout=partner_payout(now, bill.item_total),
         history=stamp(None, "confirmed"),
         start_otp=f"{secrets.randbelow(10_000):04d}",
         items=items,

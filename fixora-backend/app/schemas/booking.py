@@ -76,6 +76,7 @@ class BookingOut(CamelModel):
     item_total: int
     visit_fee: int
     discount: int
+    gst_percent: int
     tax: int
     method_discount: int
     total: int

@@ -6,6 +6,7 @@ import {
 } from '@/data/catalog';
 import type { Category, Service, Package } from '@/data/catalog';
 import { firstHome, type Home } from '@/data/home';
+import { firstRules, type Rules } from '@/data/rules';
 import { fetchCatalog, type Catalog } from '@/lib/api';
 
 /**
@@ -21,6 +22,7 @@ type CatalogState = {
   packages: Record<string, Package[]>;
   hidden: Catalog['hidden'];
   home: Home;
+  rules: Rules;
   source: 'local' | 'api';
   /** Load the server's latest. `ifOlderThan` (ms) skips it when that was just done. */
   hydrate: (ifOlderThan?: number) => Promise<void>;
@@ -39,6 +41,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   packages: seedPackages,
   hidden: { categories: [], services: [] },
   home: firstHome,
+  rules: firstRules,
   source: 'local',
 
   hydrate: async (ifOlderThan = 0) => {

@@ -9,8 +9,7 @@ import { ServiceRow } from '@/components/Service';
 import type { Category } from '@/data/catalog';
 import { servicePhoto } from '@/data/photos';
 import { useCatalog } from '@/store/catalog';
-import { useCart, computeBill } from '@/store/cart';
-import { useIsPlus } from '@/store/account';
+import { useBill } from '@/store/cart';
 import { inr } from '@/lib/money';
 
 export default function CategoryPage() {
@@ -30,9 +29,7 @@ function Services({ cat }: { cat: Category }) {
   const services = useCatalog((s) => s.services);
   const list = services.filter((s) => s.categorySlug === cat.slug);
   const photo = cat.image ? { uri: cat.image } : list[0] && servicePhoto(list[0]);
-  const { lines, coupon } = useCart();
-  const isPlus = useIsPlus();
-  const bill = computeBill(lines, coupon, isPlus);
+  const bill = useBill();
 
   return (
     <Screen

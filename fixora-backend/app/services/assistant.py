@@ -20,7 +20,7 @@ from app.models.user import User
 from app.schemas.assistant import AnswerOut, AskIn, Button, Command
 from app.services import bookings, coupons, payments, wallet
 from app.services.offer import on_offer
-from app.services.pricing import PLUS_PERCENT, VISIT_FEE, compute_bill
+from app.services.pricing import compute_bill, rules
 from app.services.slots import IST, open_slots, starts_at
 from app.services.support import open_ticket
 
@@ -352,10 +352,11 @@ def _services(db: Session, user: User | None, q: str) -> AnswerOut | None:
     if len(found) == 1:
         s = found[0]
         plus = bool(user and user.is_plus)
-        bill = compute_bill(s.price, 0, plus)
-        fee = "no visit fee with Plus" if plus else f"₹{VISIT_FEE} visit fee"
+        now = rules(db)
+        bill = compute_bill(now, s.price, 0, plus)
+        fee = "no visit fee with Plus" if plus else f"₹{now.visit_fee} visit fee" if now.visit_fee else "no visit fee"
         return AnswerOut(
-            text=f"{s.name}: ₹{s.price:,}, and it takes {s.duration_label}. You'd pay ₹{bill.total:,} in all ({fee}, GST included). It covers: {'; '.join(s.included)}.",
+            text=f"{s.name}: ₹{s.price:,}, and it takes {s.duration_label}. You'd pay ₹{bill.total:,} in all ({fee}{', GST included' if now.gst_percent else ''}). It covers: {'; '.join(s.included)}.",
             buttons=[Button(label="Book this", href=f"/service/{s.id}")],
         )
     if found:
@@ -405,18 +406,19 @@ def _guarantee(mine: list[Booking]) -> AnswerOut:
 
 def _general(db: Session, user: User | None, q: str, mine: list[Booking]) -> AnswerOut | None:
     """Things that are the same for everyone, so no login is needed."""
+    now = rules(db)
     if _says(q, OFFER):
         labels = dict(db.execute(select(Category.slug, Category.label)).all())
         found = [f"{c.code}: {coupons.title(c, labels)}" + (f" ({d[0].lower()}{d[1:]})" if (d := coupons.detail(c)) else "") for c in coupons.usable(db, user)[:3]]
         offers = f"You can use {'; '.join(found)}. Add it in your cart." if found else "There is no coupon for you right now."
-        return AnswerOut(text=f"{offers} Fixora Plus members get {PLUS_PERCENT}% off every booking.", buttons=[BROWSE, Button(label="See Plus", href="/(tabs)/plus")])
+        return AnswerOut(text=f"{offers} Fixora Plus members get {now.plus_percent}% off every booking.", buttons=[BROWSE, Button(label="See Plus", href="/(tabs)/plus")])
     if _says(q, PLUS):
         if user and user.is_plus:
-            return AnswerOut(text=f"You're a Plus member until {user.plus_until.day} {user.plus_until:%b %Y}: no visit fee and {PLUS_PERCENT}% off every booking.", buttons=[Button(label="Open Plus", href="/(tabs)/plus")])
-        price = payments.PLUS_PLANS["12m"][1]
-        return AnswerOut(text=f"Plus is ₹{price} a year: no ₹{VISIT_FEE} visit fee and {PLUS_PERCENT}% off every booking. It never renews by itself.", buttons=[Button(label="See Plus", href="/(tabs)/plus")])
+            return AnswerOut(text=f"You're a Plus member until {user.plus_until.day} {user.plus_until:%b %Y}: no visit fee and {now.plus_percent}% off every booking.", buttons=[Button(label="Open Plus", href="/(tabs)/plus")])
+        price = payments.plus_price(db, "12m")
+        return AnswerOut(text=f"Plus is ₹{price} a year: no visit fee and {now.plus_percent}% off every booking. It never renews by itself.", buttons=[Button(label="See Plus", href="/(tabs)/plus")])
     if _says(q, REFER):
-        return AnswerOut(text=f"Share your code. When your friend's first job is finished, you both get ₹{wallet.REFERRAL_REWARD} in your wallet.", buttons=[Button(label="Invite a friend", href="/refer")])
+        return AnswerOut(text=f"Share your code. When your friend's first job is finished, you both get ₹{now.referral_reward} in your wallet.", buttons=[Button(label="Invite a friend", href="/refer")])
     if _says(q, JOIN):
         return AnswerOut(text="You can register as a professional in the app. Our team checks your ID before your first job.", buttons=[Button(label="Join as a professional", href="/partner")])
     return None
