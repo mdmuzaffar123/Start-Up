@@ -81,6 +81,6 @@ export const isChangeable = (b: Booking) => b.status === 'confirmed' || b.status
 export function paymentLine(b: Booking): string {
   if (b.paymentStatus === 'paid') return b.paymentMethod === 'wallet' ? 'Paid from your wallet' : 'Paid online';
   if (b.paymentStatus === 'refunded') return 'Refunded';
-  if (b.paymentStatus === 'collected') return 'Paid to the professional';
+  if (b.paymentStatus === 'collected') return 'Paid to the partner';
   return b.paymentMethod === 'online' ? 'Not paid yet' : 'Pay after the service';
 }

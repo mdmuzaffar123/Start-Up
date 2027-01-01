@@ -21,8 +21,8 @@ import { formatMoment, formatSlot } from '@/lib/slots';
 const FLOW: BookingStatus[] = ['confirmed', 'assigned', 'on_the_way', 'in_progress', 'completed'];
 
 const HEADLINE: Record<BookingStatus, string> = {
-  confirmed: 'Finding your professional',
-  assigned: 'Your professional is assigned',
+  confirmed: 'Finding your partner',
+  assigned: 'Your partner is assigned',
   on_the_way: 'On the way to you',
   in_progress: 'Work in progress',
   completed: 'Job complete',
@@ -32,7 +32,7 @@ const HEADLINE: Record<BookingStatus, string> = {
 function trackSteps(b: Booking) {
   const title: Partial<Record<BookingStatus, string>> = {
     confirmed: 'Booking confirmed',
-    assigned: b.proName ? `${b.proName} assigned to your job` : 'Professional assigned',
+    assigned: b.proName ? `${b.proName} assigned to your job` : 'Partner assigned',
     on_the_way: 'On the way to your address',
     in_progress: 'Service started',
     completed: 'Service completed',

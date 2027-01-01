@@ -61,7 +61,7 @@ function Detail({ svc }: { svc: Service }) {
         <Text variant="small" color={C.muted} style={{ marginTop: 5 }}>{svc.meta}</Text>
         <Row style={{ gap: 7, flexWrap: 'wrap', marginTop: 12 }}>
           <Badge label="30-day guarantee" />
-          <Badge label="Police verified" bg={C.warnSoft} fg="#7A5F22" />
+          <Badge label="Verified" bg={C.warnSoft} fg="#7A5F22" />
           <Badge label="Own equipment" bg="#EAEDF6" fg="#3C4A8B" />
         </Row>
       </View>

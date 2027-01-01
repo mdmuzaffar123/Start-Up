@@ -18,7 +18,7 @@ const THINKING_MS = 650; // long enough to see that it is answering
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const CHIPS = {
-  live: ['Where is my professional?', 'Change the time', 'How can I pay?', 'Refund status'],
+  live: ['Where is my partner?', 'Change the time', 'How can I pay?', 'Refund status'],
   quiet: ['AC service price', 'Any offers?', 'Refund status', 'Talk to a human'],
 };
 

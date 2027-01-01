@@ -38,7 +38,7 @@ def _fail(code: int, message: str) -> HTTPException:
 def get_partner(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Partner:
     partner = db.get(Partner, user.id)
     if not partner:
-        raise _fail(404, "You haven't registered as a professional yet")
+        raise _fail(404, "You haven't registered as a partner yet")
     return partner
 
 
@@ -182,7 +182,7 @@ def release(job: Booking = Depends(get_my_job), db: Session = Depends(get_db)):
     return change(
         db, job, {"assigned"}, "You can't give up this job any more",
         Booking.partner_id == job.partner_id,
-        also=lambda: notify(db, job.user_id, "Finding another professional", f"Yours can no longer make {_on(job)}. We're looking for someone else.", f"/track?code={job.code}"),
+        also=lambda: notify(db, job.user_id, "Finding another partner", f"Yours can no longer make {_on(job)}. We're looking for someone else.", f"/track?code={job.code}"),
         **unassigned(job.history),
     )
 

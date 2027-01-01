@@ -22,6 +22,7 @@ from app.models.user import User
 from app.schemas.admin_catalog import AdminCategory, AdminService, CatalogOut, CategoryIn, OrderIn, PricesIn, Rules, ServiceIn
 from app.services.audit import record
 from app.services.pricing import rules
+from app.services.ratings import ratings
 
 router = APIRouter(prefix="/admin/api/catalog", tags=["admin"])
 
@@ -57,13 +58,14 @@ def everything(db: Session = Depends(get_db)):
     ).all())
     workers = Counter(t for trades in db.scalars(select(Partner.trades).where(Partner.status == "approved")) for t in trades)
     services, categories = SEEDED
+    stars = ratings(db)
     return CatalogOut(
         categories=[
             AdminCategory.model_validate(c).model_copy(update={"workers": workers[c.slug], "built_in": c.slug in categories})
             for c in db.scalars(select(Category).order_by(Category.sort, Category.slug))
         ],
         services=[
-            AdminService.model_validate(s).model_copy(update={"jobs": jobs.get(s.id, 0), "built_in": s.id in services})
+            AdminService.model_validate(s).model_copy(update={"jobs": jobs.get(s.id, 0), "built_in": s.id in services, **stars.get(s.id, {})})
             for s in db.scalars(select(Service).order_by(Service.sort, Service.id))
         ],
         rules=Rules.model_validate(rules(db)),
@@ -117,20 +119,17 @@ def _save(db: Session, service: Service, body: ServiceIn) -> list[str]:
         _check_photo(db, body.image)
     if service.category_slug != category.slug:
         service.icon, service.tint = category.icon, category.tint  # shown when there is no photo
-    values = body.model_dump(exclude={"clear_rating"})
-    if body.clear_rating:
-        values |= {"rating": 0, "reviews": ""}
     names = {"category_slug": "category", "duration_label": "time", "meta": "short line", "strike": "old price", "included": "what's included",
-             "popular": "popular", "image": "photo", "rating": "sample rating removed"}
+             "popular": "popular", "image": "photo"}
     changed = []
-    for field, value in values.items():
+    for field, value in body.model_dump().items():
         old = getattr(service, field)
         if old == value:
             continue
         setattr(service, field, value)
         if field == "price":
             changed.append(f"price ₹{old or 0:,} to ₹{value:,}")
-        elif field != "reviews":
+        else:
             changed.append(names.get(field, field))
     return changed
 
@@ -138,7 +137,7 @@ def _save(db: Session, service: Service, body: ServiceIn) -> list[str]:
 @router.post("/services", status_code=status.HTTP_201_CREATED)
 def add_service(body: ServiceIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)) -> dict[str, str]:
     place = (db.scalar(select(func.max(Service.sort))) or 0) + 1
-    service = Service(id=_new_id(body.name), rating=0, reviews="", sort=place, hidden=False)
+    service = Service(id=_new_id(body.name), sort=place, hidden=False)
     _save(db, service, body)
     db.add(service)
     record(db, admin, f"Added the service {service.name} at ₹{service.price:,}", f"/services/{service.id}")

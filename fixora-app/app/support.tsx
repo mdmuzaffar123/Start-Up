@@ -13,11 +13,11 @@ import { useP } from '@/store/i18n';
 import { backToPartner } from '@/components/Partner';
 import { formatMoment } from '@/lib/slots';
 
-const TOPICS = ['Booking & reschedule', 'Payments & refunds', 'Service quality', 'Professional’s conduct', 'Warranty claim', 'Account & privacy', 'Something else'];
+const TOPICS = ['Booking & reschedule', 'Payments & refunds', 'Service quality', 'Partner’s conduct', 'Warranty claim', 'Account & privacy', 'Something else'];
 
 const FAQ = [
   { q: 'How does the 30-day service guarantee work?', a: 'If the same problem comes back within 30 days, send us a “Warranty claim” request here with your booking and we will arrange a free revisit.' },
-  { q: 'Can I cancel or move a booking for free?', a: 'Yes, until your professional sets off. After that the booking can no longer be changed in the app.' },
+  { q: 'Can I cancel or move a booking for free?', a: 'Yes, until your partner sets off. After that the booking can no longer be changed in the app.' },
   { q: 'When do I get my refund?', a: 'Wallet payments come back to your wallet at once. Online payments go back the way you paid, usually in 5 to 7 working days.' },
   { q: 'How do I get an invoice?', a: 'Open My bookings, choose the completed visit and tap “Download invoice”.' },
 ];

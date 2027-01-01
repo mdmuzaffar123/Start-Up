@@ -48,15 +48,15 @@ The first run creates the SQLite database `fixora.db` and seeds the catalog.
 | POST | `/bookings` | Book a visit (the server works out the price) |
 | GET | `/bookings` | My bookings |
 | GET | `/bookings/{code}` | One of my bookings |
-| POST | `/bookings/{code}/reschedule` | Move it (until the professional sets off) |
-| POST | `/bookings/{code}/cancel` | Cancel it (until the professional sets off); refunds it if paid |
+| POST | `/bookings/{code}/reschedule` | Move it (until the partner sets off) |
+| POST | `/bookings/{code}/cancel` | Cancel it (until the partner sets off); refunds it if paid |
 | POST | `/bookings/{code}/rate` | Rate a completed job |
 | PATCH | `/auth/me` | Change my name and email |
 | GET, POST | `/addresses` | My saved addresses; add one |
 | POST | `/addresses/{id}/default` | Use this address for visits |
 | DELETE | `/addresses/{id}` | Remove an address |
-| GET | `/partner/me` | My professional account, or `null` |
-| POST | `/partner/register` | Register as a professional (starts as `pending`) |
+| GET | `/partner/me` | My partner account, or `null` |
+| POST | `/partner/register` | Register as a partner (starts as `pending`) |
 | POST | `/partner/online` | Go online or offline |
 | GET | `/partner/jobs` | Open jobs I can take, and my jobs |
 | POST | `/partner/jobs/{code}/accept` | Take a job (only one worker can) |
@@ -73,7 +73,7 @@ The first run creates the SQLite database `fixora.db` and seeds the catalog.
 | POST | `/partner/helpers` | Add someone I bring along; our team checks them |
 | DELETE | `/partner/helpers/{id}` | Remove them |
 | POST | `/partner/dev-approve` | `ENV=dev` only: approve my own registration |
-| POST | `/payments` | Pay for a booking, tip, wallet top-up, gift card or Plus, online or from the wallet. Professionals pay Fixora's share with `settle` |
+| POST | `/payments` | Pay for a booking, tip, wallet top-up, gift card or Plus, online or from the wallet. Partners pay Fixora's share with `settle` |
 | POST | `/payments/{ref}/check` | Ask Razorpay whether a payment went through |
 | POST | `/payments/razorpay-webhook` | Razorpay tells us about a payment |
 | GET | `/account` | Wallet, Plus membership, referral code, unread count, my rating |
@@ -172,7 +172,7 @@ The live server sends people back to `fixora://`, which only an installed build 
 
 **Apple** isn't built beyond the test page. It needs Apple's paid developer account.
 
-An account made by email or Google adds a phone number the first time it books, so the professional can call.
+An account made by email or Google adds a phone number the first time it books, so the partner can call.
 
 ## Assistant
 Set rules in `app/services/assistant.py`, not a paid AI service. It understands common questions in English, Hindi and

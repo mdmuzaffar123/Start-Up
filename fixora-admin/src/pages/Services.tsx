@@ -142,7 +142,7 @@ function Catalog({ data }: { data: CatalogData }) {
                 <Photo of={{ ...s, icon: c.icon, tint: c.tint, own: s.id }} />
                 <div className="about">
                   <h3>{prices || order ? s.name : <Link to={`/services/${s.id}${list.search}`}>{s.name}</Link>}</h3>
-                  <p>{s.durationLabel} · {s.jobs ? plural(s.jobs, 'job') : 'no jobs yet'}</p>
+                  <p>{s.durationLabel} · {s.jobs ? plural(s.jobs, 'job') : 'no jobs yet'}{!!s.rating && ` · ${s.rating.toFixed(1)} ★`}</p>
                   {prices && !s.packages.length ? (
                     <label className="price-edit">₹<input type="number" min="1" step="1" aria-label={`Price of ${s.name}`} value={prices[s.id] ?? String(s.price)} onChange={(e) => setPrices({ ...prices, [s.id]: e.target.value })} />
                       {changed.some((x) => x.s.id === s.id) && <small>was {inr(s.price)}</small>}

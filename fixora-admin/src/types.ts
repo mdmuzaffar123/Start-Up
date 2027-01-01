@@ -82,7 +82,7 @@ export type Support = {
 };
 
 export type AdminService = {
-  id: string; categorySlug: string; name: string; meta: string; durationLabel: string; price: number; strike: number | null; rating: number; reviews: string;
+  id: string; categorySlug: string; name: string; meta: string; durationLabel: string; price: number; strike: number | null; rating: number; reviews: number; // from customers; 0: none yet, the app says "New"
   popular: boolean; included: string[]; packages: { name: string; desc: string; price: number }[]; image: string | null; hidden: boolean;
   builtIn: boolean; // came with the app, which has a photo for it
   jobs: number;

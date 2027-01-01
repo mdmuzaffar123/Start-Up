@@ -203,7 +203,7 @@ export default function Checkout() {
               <Icon name="home" size={19} color={C.brand} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{address ? `${address.label}${name ? ` · ${name}` : ''}` : 'No address yet'}</Text>
-                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{address ? `${[addressText(address), phone].filter(Boolean).join(' · ')}` : 'Tell us where to send the professional.'}</Text>
+                <Text variant="small" color={C.muted} style={{ marginTop: 3 }}>{address ? `${[addressText(address), phone].filter(Boolean).join(' · ')}` : 'Tell us where to send the partner.'}</Text>
               </View>
               <Pressable onPress={() => router.push('/location')}><Text variant="smallStrong" color={C.brandDark}>{address ? 'Change' : 'Add'}</Text></Pressable>
             </Row>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { toast, uploadPhoto, useChange } from '../api';
 import { split } from '../bill';
 import { PARTS } from '../charts';
-import { inr } from '../format';
+import { inr, num } from '../format';
 import { Photo, PhotoPicker, type Chosen } from '../photo';
 import type { AdminService, CatalogData } from '../types';
 import { Badge, Confirm, Field, Modal, Section, whole } from '../ui';
@@ -10,13 +10,13 @@ import { Badge, Confirm, Field, Modal, Section, whole } from '../ui';
 type Pack = { name: string; desc: string; price: string };
 type Form = {
   name: string; categorySlug: string; durationLabel: string; meta: string; price: string; strike: string; included: string;
-  packages: Pack[]; popular: boolean; image: string | null; clearRating: boolean;
+  packages: Pack[]; popular: boolean; image: string | null;
 };
 
-const blank: Form = { name: '', categorySlug: '', durationLabel: '', meta: '', price: '', strike: '', included: '', packages: [], popular: false, image: null, clearRating: false };
+const blank: Form = { name: '', categorySlug: '', durationLabel: '', meta: '', price: '', strike: '', included: '', packages: [], popular: false, image: null };
 const fill = (s: AdminService): Form => ({
   name: s.name, categorySlug: s.categorySlug, durationLabel: s.durationLabel, meta: s.meta, price: String(s.price), strike: s.strike ? String(s.strike) : '',
-  included: s.included.join('\n'), packages: s.packages.map((p) => ({ ...p, price: String(p.price) })), popular: s.popular, image: s.image, clearRating: false,
+  included: s.included.join('\n'), packages: s.packages.map((p) => ({ ...p, price: String(p.price) })), popular: s.popular, image: s.image,
 });
 
 export function ServiceForm({ data, service, category, onClose }: { data: CatalogData; service?: AdminService; category: string | null; onClose: () => void }) {
@@ -81,7 +81,7 @@ export function ServiceForm({ data, service, category, onClose }: { data: Catalo
             {chosen ? <div className="photo"><img src={chosen.url} alt="" /></div> : <Photo of={picture} />}
             <span className="add">Add</span>
             <b>{f.name.trim() || 'Service name'}</b>
-            <span className="facts-line">{service?.rating && !f.clearRating ? <><i>★</i> {service.rating.toFixed(2)} ({service.reviews})</> : <em>New</em>} · {f.durationLabel.trim() || 'time'}</span>
+            <span className="facts-line">{service?.rating ? <><i>★</i> {service.rating.toFixed(1)} ({num(service.reviews)})</> : <em>New</em>} · {f.durationLabel.trim() || 'time'}</span>
             <span className="price"><b>{price ? inr(price) : '₹–'}</b>{strike > price && <s>{inr(strike)}</s>}</span>
           </div>
           <PhotoPicker onPick={(c) => (setProblem(''), setChosen(c))} onReset={service?.builtIn && (chosen || f.image) ? () => (setChosen(null), set({ image: null })) : undefined} />
@@ -130,9 +130,6 @@ export function ServiceForm({ data, service, category, onClose }: { data: Catalo
         </Section>
 
         <label className="check"><input type="checkbox" checked={f.popular} onChange={(e) => set({ popular: e.target.checked })} /><span>Show in “Popular services” on the home page</span></label>
-        {!!service?.rating && (
-          <label className="check"><input type="checkbox" checked={f.clearRating} onChange={(e) => set({ clearRating: e.target.checked })} /><span>Remove the sample rating<small>{service.rating.toFixed(2)} ({service.reviews}) is made up. Remove it before real customers come: the app will say “New”.</small></span></label>
-        )}
 
         {problem && <p className="error" role="alert">{problem}</p>}
         <footer className="stick">

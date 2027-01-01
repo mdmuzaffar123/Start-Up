@@ -51,7 +51,8 @@ class AssistantTest(ApiTest):
 
     def test_follows_a_visit_as_it_happens(self):
         code, rohit = self.code(), self.worker()
-        self.assertIn("still finding a professional", self.ask("where is my professional?")["text"])
+        for who in ("partner", "professional"):
+            self.assertIn("still finding a partner", self.ask(f"where is my {who}?")["text"])
         self.job(rohit, code, "accept")
         self.assertIn("Rohit has accepted", self.ask("mera booking ka status kya hai")["text"])
         self.job(rohit, code, "set-off")

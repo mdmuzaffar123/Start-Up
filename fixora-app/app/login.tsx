@@ -15,10 +15,10 @@ import { ApiError } from '@/lib/client';
 const EMAIL = /^[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}$/i;
 
 function heading({ next, link, joining }: LoginParams, byEmail: boolean) {
-  if (link === 'phone') return { title: 'Add your mobile number', why: 'Your professional needs it to reach you. ' };
+  if (link === 'phone') return { title: 'Add your mobile number', why: 'Your partner needs it to reach you. ' };
   if (link === 'email') return { title: 'Add your email', why: 'You can then log in with your email too. ' };
-  if (joining) return { title: 'Register as a professional', why: "First, let's check your mobile number. " };
-  if (next === 'partner') return { title: 'Professional login', why: 'Use the mobile number you registered with. ' };
+  if (joining) return { title: 'Register as a partner', why: "First, let's check your mobile number. " };
+  if (next === 'partner') return { title: 'Partner login', why: 'Use the mobile number you registered with. ' };
   return { title: byEmail ? 'Enter your email' : 'Enter your number', why: '' };
 }
 

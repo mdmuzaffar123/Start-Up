@@ -15,16 +15,16 @@ home-services marketplace (like Urban Company). One codebase ships two experienc
 - Photo-first **Home**: seasonal banner, categories, spotlight, services you can add right there; the header folds and the tab bar slides away as you scroll
 - 27 services in 8 categories → service detail with package picker → **cart → slot → payment**
 - **Payments:** after the visit, online in a payment sheet (cashback), or from the wallet; refunds on cancel
-- **Live tracking** of the professional on a real map, with distance and time
+- **Live tracking** of the partner on a real map, with distance and time
 - **Assistant** that answers from your live bookings, moves or cancels them, and passes the rest to the support team
 - **Rating, tips and downloadable PDF invoice** after a job
 - **Fixora Wallet** (add money, spend, refunds), **Fixora Plus**, **Refer & Earn** (share to WhatsApp/SMS/etc.)
-- **Gift cards** to send and redeem, your rating from professionals, choices for offers, a copy of your data, deleting your account
+- **Gift cards** to send and redeem, your rating from partners, choices for offers, a copy of your data, deleting your account
 - **Saved services**, profile editing (photo/name/phone/email/address)
 - **Multi-language** (English + 22 Indian languages) applied across the app
 - Help & support, Terms of Service, Privacy Policy, rate-the-app
 
-**Partner (service professional)**
+**Partner (the person who does the work)**
 - Three tabs, in English and Hindi: **Jobs** (one online switch, next job, new jobs), **Earnings** (this week, and
   settling up with Fixora) and **Profile**
 - Registration with consent; a job in three steps (go, start with the customer's code, finish); rating the customer
@@ -104,7 +104,7 @@ app/                       expo-router routes (file = screen)
   services.tsx             All services, by category
   gift-cards.tsx           Buy, send and redeem gift cards
   payment-methods.tsx      Ways to pay (cards are never saved)
-  my-rating.tsx            Rating from professionals
+  my-rating.tsx            Rating from partners
   settings.tsx             Offer choices, copy of my data, delete account
   about.tsx                Version, terms, privacy, rate the app
   pay.tsx                  Payment sheet, with Razorpay's page inside it
@@ -151,13 +151,13 @@ src/
 - Wallet, payments, Plus, referrals, notifications and support also use the backend. What Home shows and the offers in the cart
   are changed on the admin website; `src/data/home.ts` has the first version, for when there is no connection. A service shows the photo uploaded on the [admin website](../fixora-admin/README.md),
   else `assets/photos/<service id>.jpg`, else its icon.
-  Ratings of the first services in the catalog are sample numbers: replace them before launch. The profile photo stays on the phone.
+  Ratings are the average of what customers gave finished bookings; a service nobody has rated yet says "New". The profile photo stays on the phone.
 - **Pricing** is decided by the server (`app/services/pricing.py`). `computeBill()` in `src/store/cart.ts` shows
   the same total, so change both together. The fees, GST and the business details on invoices are set on the admin website;
   `src/data/rules.ts` has the first version, for when there is no connection.
 - **Maps** work in Expo Go without a key. The browser shows a drawn map instead. An Android build for the Play Store
   needs a Google Maps key.
-- A professional's position is shared only while their app is open on the dashboard or the job.
+- A partner's position is shared only while their app is open on the dashboard or the job.
 - i18n: core UI is translated; add keys/languages in `src/store/i18n.ts` (missing keys
   fall back to English). The partner app writes its English in place with `p('…')`; add the Hindi to
   `src/data/partnerHindi.ts`. The chosen language is kept on the phone.

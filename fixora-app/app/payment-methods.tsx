@@ -17,7 +17,7 @@ export default function PaymentMethods() {
     { icon: 'navigate', name: 'UPI', note: 'Google Pay, PhonePe, Paytm or any UPI app', badge: soon },
     { icon: 'card', name: 'Credit and debit cards', note: 'Visa, Mastercard and RuPay', badge: soon },
     { icon: 'bank', name: 'Net banking', note: 'All major Indian banks', badge: soon },
-    { icon: 'shield', name: 'Pay after the service', note: 'Check the work first, then pay the professional' },
+    { icon: 'shield', name: 'Pay after the service', note: 'Check the work first, then pay the partner' },
   ];
   return (
     <Screen header={<Header title="Payment methods" />} contentStyle={{ padding: space.lg, gap: 12 }}>

@@ -28,8 +28,8 @@ class ServiceOut(BaseModel):
     meta: str
     price: int
     strike: int | None = None
-    rating: float
-    reviews: str
+    rating: float = 0  # the average; 0 until a customer has rated it, and the app says "New"
+    reviews: int = 0  # how many rated it
     icon: str
     tint: str
     durationLabel: str = Field(validation_alias="duration_label", serialization_alias="durationLabel")

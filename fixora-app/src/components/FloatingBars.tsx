@@ -38,7 +38,7 @@ const HIDDEN_ROOTS = new Set([
 const REFRESH_MS = 30000;
 
 function headline(b: Booking): string {
-  const pro = b.proName?.split(' ')[0] ?? 'Your professional';
+  const pro = b.proName?.split(' ')[0] ?? 'Your partner';
   if (b.status === 'assigned') return `${pro} is assigned`;
   if (b.status === 'on_the_way') return `${pro} is on the way`;
   if (b.status === 'in_progress') return `${pro} is working on it`;

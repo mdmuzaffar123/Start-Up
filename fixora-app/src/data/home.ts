@@ -89,7 +89,7 @@ export const firstHome: Home = {
 };
 
 export const trustPoints: { icon: IconName; label: string }[] = [
-  { icon: 'shield', label: 'Verified &\npolice-checked pros' },
+  { icon: 'shield', label: 'Verified\npartners' },
   { icon: 'check', label: 'Upfront\nfixed pricing' },
   { icon: 'star', label: '30-day service\nguarantee' },
 ];
