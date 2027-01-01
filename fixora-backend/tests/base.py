@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from datetime import datetime, timedelta
+from unittest import mock
 
 _tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 # Set TEST_DATABASE_URL to an empty PostgreSQL database to run the same tests there.
@@ -11,6 +12,7 @@ os.environ["ENV"] = "dev"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.core.config import settings  # noqa: E402
 from app.core.database import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.slots import IST  # noqa: E402
@@ -78,3 +80,34 @@ class ApiTest(unittest.TestCase):
 
     def listed(self):
         return self.client.get("/bookings", headers=self.auth).json()
+
+
+class AdminTest(ApiTest):
+    """Someone who is an admin, and a way to undo what a test changed."""
+
+    def setUp(self):
+        super().setUp()
+        self.boss = self.login()
+        self.boss_phone = self.client.get("/auth/me", headers=self.boss).json()["phone"]
+        self.undo = []
+
+    def tearDown(self):
+        """Every test shares one database, so put things back."""
+        for path, body in reversed(self.undo):
+            self.admin("POST", path, body)
+
+    def admin(self, method, path, body=None, auth=None, **more):
+        with mock.patch.object(settings, "ADMIN_PHONES", self.boss_phone):
+            return self.client.request(method, f"/admin/api{path}", json=body, headers=auth or self.boss, **more)
+
+    def ok(self, method, path, body=None):
+        r = self.admin(method, path, body)
+        self.assertLess(r.status_code, 300, r.text)
+        return r.json() if r.content else None
+
+    def bad(self, path, body, status=400):
+        r = self.admin("POST", path, body)
+        self.assertEqual(r.status_code, status, r.text)
+
+    def log(self):
+        return [r["action"] for r in self.ok("GET", "/log")["rows"]]

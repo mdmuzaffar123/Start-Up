@@ -74,7 +74,7 @@ function BookingPanel({ code, onClose }: { code: string; onClose: () => void }) 
             <table className="bill"><tbody>
               {b.items.map((i, n) => <tr key={n}><td>{i.name}{i.package && `, ${i.package}`}{i.qty > 1 && ` × ${i.qty}`}</td><td>{inr(i.price * i.qty)}</td></tr>)}
               <tr><td>Visit fee</td><td>{inr(b.visitFee)}</td></tr>
-              {b.discount > 0 && <tr><td>Discount{b.coupon && ` (${b.coupon})`}</td><td>{inr(-b.discount)}</td></tr>}
+              {b.discount > 0 && <tr><td>Discount{b.coupon && <> (<Link to={`/offers/${b.coupon}`}>{b.coupon}</Link>)</>}</td><td>{inr(-b.discount)}</td></tr>}
               <tr><td>GST</td><td>{inr(b.tax)}</td></tr>
               <tr className="sum"><td>Customer pays <small>{paidText(b.paymentStatus, b.status)}</small></td><td>{inr(b.total)}</td></tr>
             </tbody></table>

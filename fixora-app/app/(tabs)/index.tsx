@@ -5,17 +5,17 @@ import { router, useIsFocused, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color as C, font, radius, space } from '@/theme/tokens';
 import { Text, Row, Avatar } from '@/components/ui';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { SectionTitle, ServiceShelf } from '@/components/Service';
 import { AcCard } from '@/components/home/AcCard';
 import { Banner } from '@/components/home/Banner';
 import { Spotlight, Upgrades } from '@/components/home/Carousel';
 import { Skyline } from '@/components/home/Skyline';
-import { heroCards, newServices, occasionFor, spotlight, trustPoints, upgrades } from '@/data/home';
-import { categoryPhoto, photos, servicePhoto } from '@/data/photos';
-import type { Service } from '@/data/catalog';
+import { occasionFor, trustPoints, type Section, type Slide } from '@/data/home';
+import { categoryPhoto, photoCalled, servicePhoto } from '@/data/photos';
 import { useCatalog } from '@/store/catalog';
 import { useCart } from '@/store/cart';
+import { useCoupons, useCouponsRefresh } from '@/store/coupons';
 import { useProfile } from '@/store/profile';
 import { useDefaultAddress } from '@/store/addresses';
 import { activeBooking, useBooking } from '@/store/booking';
@@ -32,24 +32,93 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const focused = useIsFocused();
-  const occasion = useMemo(() => occasionFor(new Date()), []);
+  const home = useCatalog((s) => s.home);
+  const serviceById = useCatalog((s) => s.serviceById);
+  const occasion = useMemo(() => (home.greeting ? { ...home.greeting, lines: [home.greeting.line1, home.greeting.line2] as [string, string] } : occasionFor(new Date())), [home]);
   const categories = useCatalog((s) => s.categories);
   const services = useCatalog((s) => s.services);
   useAccountRefresh();
+  useCouponsRefresh();
+  const coupons = useCoupons((s) => s.list);
   const account = useAccount((s) => s.account);
   const bookings = useBooking((s) => s.bookings);
 
   const pick = (ids: string[]) => ids.flatMap((id) => services.find((s) => s.id === id) ?? []);
-  const inCategory = (slug: string) => services.filter((s) => s.categorySlug === slug);
   const bookedIds = (bookings ?? []).filter((b) => b.status === 'completed').flatMap((b) => b.items.map((i) => i.serviceId));
   const bookedBefore = pick([...new Set(bookedIds)]).slice(0, 6);
   const ac = services.find((s) => s.id === 'ac-service');
   // Cards for something that was hidden on the admin website would lead nowhere.
-  const offered = ({ href }: { href: Href }) => {
-    const [, kind, id] = String(href).split('/');
+  const offered = ({ link }: { link: string }) => {
+    const [, kind, id] = link.split('/');
     return kind === 'service' ? services.some((s) => s.id === id) : kind === 'category' ? categories.some((c) => c.slug === id) : true;
   };
-  const slides = spotlight.filter((s) => offered(s) && !(account?.plusUntil && s.href === '/(tabs)/plus'));
+  /** A card's own photo, or that of what it opens. */
+  const photoOf = (photo: string | null, link: string) => {
+    if (photo) return photoCalled(photo);
+    const [, kind, id] = link.split('/');
+    const service = services.find((s) => s.id === id);
+    const category = categories.find((c) => c.slug === id);
+    return kind === 'service' ? service && servicePhoto(service) : category && categoryPhoto(category);
+  };
+  const openSlide = (s: Slide) => {
+    const coupon = coupons?.find((c) => c.code === s.coupon);
+    if (coupon) useCart.getState().applyCoupon(coupon);
+    router.push(s.link as Href);
+  };
+
+  const top = home.sections.find((s) => s.kind === 'cards');
+  const draw = (s: Section) => {
+    switch (s.kind) {
+      case 'categories':
+        return (
+          <View style={{ paddingHorizontal: space.screen - 5, flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
+            {categories.slice(0, 7).map((c) => (
+              <GridTile key={c.slug} label={c.label} href={`/category/${c.slug}`} source={categoryPhoto(c)}>
+                <Icon name={c.icon} size={28} color={C.tint[c.tint].fg} strokeWidth={1.7} />
+              </GridTile>
+            ))}
+            <GridTile label="All services" href="/services">
+              <Row style={{ flexWrap: 'wrap', width: 34, gap: 6 }}>
+                {[C.brand, C.accent, C.accent, C.brand].map((tint, i) => <View key={i} style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: tint }} />)}
+              </Row>
+            </GridTile>
+          </View>
+        );
+      case 'slides': {
+        // Not an offer this customer can't use, or Plus for a member.
+        const slides = s.cards.filter((c) => offered(c) && (!c.coupon || !coupons || coupons.some((x) => x.code === c.coupon)) && !(account?.plusUntil && c.link === '/(tabs)/plus'));
+        return slides.length > 0 && (
+          <View>
+            <SectionTitle title={s.title} note={s.note} />
+            <Spotlight slides={slides} width={width} playing={focused} photoOf={photoOf} onPress={openSlide} />
+          </View>
+        );
+      }
+      case 'services':
+        if (s.look === 'shelf') return <ServiceShelf title={s.title} note={s.note} more={(s.more ?? undefined) as Href | undefined} services={pick(s.services)} />;
+        return pick(s.services).length > 0 && (
+          <View>
+            <SectionTitle title={s.title} note={s.note} more={(s.more ?? undefined) as Href | undefined} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 12 }}>
+              {pick(s.services).map((x) => <PhotoTile key={x.id} label={x.name} source={servicePhoto(x)} icon={x.icon} href={`/service/${x.id}`} size={132} />)}
+            </ScrollView>
+          </View>
+        );
+      case 'again':
+        return bookedBefore.length > 0 && <ServiceShelf title={s.title} note={s.note} services={bookedBefore} />;
+      case 'ac':
+        return !!ac && <AcCard service={ac} width={width} playing={focused} />;
+      case 'big':
+        return s.cards.some((c) => serviceById(c.service)) && (
+          <View>
+            <SectionTitle title={s.title} note={s.note} />
+            <Upgrades cards={s.cards} width={width} photoOf={photoOf} serviceById={serviceById} />
+          </View>
+        );
+      default: // the top photos are drawn in the banner; a newer server may send kinds this version doesn't know
+        return null;
+    }
+  };
 
   // --- Header: the address row leaves with the page, the search bar stays.
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -90,52 +159,21 @@ export default function Home() {
         <View onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)} style={{ backgroundColor: C.brandDark, paddingTop: headerHeight, paddingBottom: 20, marginBottom: 24 }}>
           {/* Colour above the page, for when it is pulled down. */}
           <View style={{ position: 'absolute', top: -800, left: 0, right: 0, height: 801, backgroundColor: C.brandDark }} />
-          <Banner occasion={occasion} width={width} playing={focused && overHero} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 10, paddingTop: 16 }}>
-            {heroCards.filter(offered).map((c) => (
-              <PhotoTile key={c.label} label={c.label} source={photos[c.photo]} href={c.href} size={112} light />
-            ))}
-          </ScrollView>
+          <Banner key={occasion.lines.join()} occasion={occasion} width={width} playing={focused && overHero} />
+          {!!top && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 10, paddingTop: 16 }}>
+              {top.cards.filter(offered).map((c, i) => (
+                <PhotoTile key={i} label={c.label} source={photoOf(c.photo, c.link)} href={c.link as Href} size={112} light />
+              ))}
+            </ScrollView>
+          )}
         </View>
 
         <View style={{ gap: 34 }}>
-          <View style={{ paddingHorizontal: space.screen - 5, flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>
-            {categories.slice(0, 7).map((c) => (
-              <GridTile key={c.slug} label={c.label} href={`/category/${c.slug}`} source={categoryPhoto(c)}>
-                <Icon name={c.icon} size={28} color={C.tint[c.tint].fg} strokeWidth={1.7} />
-              </GridTile>
-            ))}
-            <GridTile label="All services" href="/services">
-              <Row style={{ flexWrap: 'wrap', width: 34, gap: 6 }}>
-                {[C.brand, C.accent, C.accent, C.brand].map((tint, i) => <View key={i} style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: tint }} />)}
-              </Row>
-            </GridTile>
-          </View>
-
-          <View>
-            <SectionTitle title="In the spotlight" />
-            <Spotlight slides={slides} width={width} playing={focused} />
-          </View>
-
-          <View>
-            <SectionTitle title="New and noteworthy" more="/services" />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.screen, gap: 12 }}>
-              {pick(newServices).map((s) => <PhotoTile key={s.id} label={s.name} source={servicePhoto(s)} href={`/service/${s.id}`} size={132} />)}
-            </ScrollView>
-          </View>
-
-          <ServiceShelf title="Popular services" note="A good place to start" services={services.filter((s) => s.popular)} />
-          {bookedBefore.length > 0 && <ServiceShelf title="Book again" note="Services you've had before" services={bookedBefore} />}
-          {!!ac && <AcCard service={ac} width={width} playing={focused} />}
-          <ServiceShelf title="Salon at home" note="Relax, we'll come to you" more="/category/salon" services={inCategory('salon')} />
-
-          <View>
-            <SectionTitle title="Home upgrades" note="Bigger jobs, one fixed price" />
-            <Upgrades cards={upgrades.filter(offered)} width={width} priceOf={(c) => services.find((s: Service) => c.href === `/service/${s.id}`)?.price} />
-          </View>
-
-          <ServiceShelf title="Quick home repairs" note="Taps, switches, drilling and more" more="/services" services={pick(['tap-leak', 'switch-socket', 'drill-hang', 'fan-install', 'drain-block'])} />
-          <ServiceShelf title="AC & appliance repair" more="/category/ac" services={inCategory('ac')} />
+          {home.sections.map((s) => {
+            const part = draw(s);
+            return part ? <React.Fragment key={s.id}>{part}</React.Fragment> : null;
+          })}
 
           <Row style={{ marginHorizontal: space.screen, backgroundColor: C.brandTint, borderRadius: radius.card, borderWidth: 1, borderColor: C.brandEdge, paddingVertical: 18 }}>
             {trustPoints.map((p, i) => (
@@ -215,10 +253,13 @@ function TopRow() {
 
 type Source = React.ComponentProps<typeof Image>['source'];
 
-function PhotoTile({ label, source, href, size, light }: { label: string; source: Source | undefined; href: Href; size: number; light?: boolean }) {
+/** Shows the icon when there is no photo. */
+function PhotoTile({ label, source, icon, href, size, light }: { label: string; source: Source | undefined; icon?: IconName; href: Href; size: number; light?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push(href)} style={{ width: size }}>
-      <Image source={source} style={{ width: size, height: size * 1.08, borderRadius: radius.card, backgroundColor: C.sunken }} resizeMode="cover" accessible={false} />
+      <View style={{ width: size, height: size * 1.08, borderRadius: radius.card, backgroundColor: C.sunken, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        {source ? <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessible={false} /> : !!icon && <Icon name={icon} size={34} color={C.brand} strokeWidth={1.7} />}
+      </View>
       <Text variant="smallStrong" color={light ? C.surface : C.ink} numberOfLines={2} style={{ marginTop: 8 }}>{label}</Text>
     </Pressable>
   );

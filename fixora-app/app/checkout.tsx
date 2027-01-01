@@ -6,7 +6,9 @@ import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button, Badge } from '@/components/ui';
 import { Icon, type IconName } from '@/components/Icon';
 import { DatePicker, TimePicker } from '@/components/SlotPicker';
+import { Offers } from '@/components/Offers';
 import { useCart, computeBill, linePrice } from '@/store/cart';
+import { useCoupons, useCouponsRefresh } from '@/store/coupons';
 import { ServicePhoto } from '@/components/Service';
 import { useCatalog } from '@/store/catalog';
 import { useBooking } from '@/store/booking';
@@ -26,8 +28,9 @@ type Step = 'cart' | 'slot' | 'pay';
 export default function Checkout() {
   const [step, setStep] = useState<Step>('cart');
   const serviceById = useCatalog((s) => s.serviceById);
-  const { lines, coupon, setQty, applyCoupon } = useCart();
+  const { lines, coupon, setQty } = useCart();
   useAccountRefresh();
+  useCouponsRefresh();
   const account = useAccount((s) => s.account);
   const isPlus = useIsPlus();
   const bill = computeBill(lines, coupon, isPlus);
@@ -74,7 +77,7 @@ export default function Checkout() {
       contactName: name,
       addressId: address.id,
       paymentMethod: pay,
-      coupon,
+      coupon: coupon && bill.couponDiscount ? coupon.code : null,
       expectedTotal: bill.total,
     };
     const key = JSON.stringify(details);
@@ -99,6 +102,8 @@ export default function Checkout() {
       setBusy(false);
       // The price moved: load the new prices so the cart shows the right total.
       if (e instanceof ApiError && e.status === 409) useCatalog.getState().hydrate();
+      // The coupon may just have ended or been used up.
+      if (coupon && e instanceof ApiError && [400, 409].includes(e.status)) useCoupons.getState().refresh();
     }
   };
   const back = () => {
@@ -185,19 +190,9 @@ export default function Checkout() {
             </Pressable>
           </Card>
 
-          <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
-            <Text variant="h3" style={{ marginBottom: 12 }}>Offers</Text>
-            <Pressable onPress={() => applyCoupon(coupon ? null : 'FIXORA20')} style={{ borderWidth: 1.5, borderStyle: 'dashed', borderColor: coupon ? C.success : '#E0C9B2', backgroundColor: coupon ? '#F2FAF4' : '#FDF7F1', borderRadius: radius.card, padding: 13, flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-              <Icon name="gift" size={19} color={C.accentInk} />
-              <View style={{ flex: 1 }}>
-                <Text variant="smallStrong">{coupon ? 'FIXORA20 applied' : 'Apply a coupon'}</Text>
-                <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>{coupon ? `You saved ${inr(bill.couponDiscount)}` : 'FIXORA20: 20% off your first booking'}</Text>
-              </View>
-              <Text variant="smallStrong" color={C.accentInk}>{coupon ? 'Remove' : 'Apply'}</Text>
-            </Pressable>
-          </Card>
+          <Offers saved={bill.couponDiscount} />
 
-          <BillCard bill={bill} coupon={coupon} isPlus={isPlus} />
+          <BillCard bill={bill} coupon={coupon?.code} isPlus={isPlus} />
         </>
       )}
 
@@ -267,13 +262,13 @@ export default function Checkout() {
   );
 }
 
-function BillCard({ bill, coupon, isPlus }: { bill: ReturnType<typeof computeBill>; coupon: string | null; isPlus: boolean }) {
+function BillCard({ bill, coupon, isPlus }: { bill: ReturnType<typeof computeBill>; coupon?: string; isPlus: boolean }) {
   return (
     <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
       <Text variant="h3" style={{ marginBottom: 12 }}>Bill details</Text>
       <BillRow k="Item total" v={inr(bill.itemTotal)} />
       <BillRow k={isPlus ? 'Visit fee (Plus — waived)' : 'Visit & convenience fee'} v={isPlus ? '₹0' : inr(bill.visitFee)} />
-      {!!coupon && <BillRow k="Coupon FIXORA20" v={`− ${inr(bill.couponDiscount)}`} color={C.success} />}
+      {bill.couponDiscount > 0 && <BillRow k={`Coupon ${coupon}`} v={`− ${inr(bill.couponDiscount)}`} color={C.success} />}
       {isPlus && <BillRow k="Fixora Plus 10% off" v={`− ${inr(bill.plusDiscount)}`} color={C.success} />}
       <BillRow k="Taxes (GST 18%)" v={inr(bill.tax)} />
       <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', borderTopWidth: 1, borderColor: C.border, borderStyle: 'dashed', paddingTop: 12, marginTop: 10 }}>

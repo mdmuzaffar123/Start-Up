@@ -73,3 +73,21 @@ export type AdminService = {
 export type AdminCategory = { slug: string; label: string; icon: string; tint: string; image: string | null; hidden: boolean; builtIn: boolean; workers: number };
 export type Rules = { visitFee: number; gstPercent: number; platformFeePercent: number };
 export type CatalogData = { categories: AdminCategory[]; services: AdminService[]; rules: Rules };
+
+export type AdminOffer = {
+  code: string; title: string; detail: string; percent: number | null; maxOff: number | null; amount: number | null; minSpend: number; categorySlug: string | null;
+  firstBooking: boolean; perCustomer: number | null; totalUses: number | null; startsOn: string | null; endsOn: string | null; listed: boolean;
+  state: 'running' | 'planned' | 'paused' | 'ended' | 'used_up';
+  uses: number; jobs: number; given: number; sales: number; income: number; // all but `uses` count finished jobs
+};
+
+/** The app's home page: fixora-backend/app/schemas/home.py. `photo` is a name, a path, or null for the photo of what the card opens. */
+export type Greeting = { line1: string; line2: string; note: string; scene: 'fireworks' | 'lamps' | 'sun' | 'rain'; startsOn: string | null; endsOn: string | null };
+export type HomeCard = { label: string; photo: string | null; link: string };
+export type Slide = {
+  eyebrow: string; title: string; note: string; cta: string; photo: string | null; color: string; link: string; coupon: string | null; startsOn: string | null; endsOn: string | null;
+};
+export type BigCard = { title: string; note: string; detail: string; photo: string | null; service: string };
+/** Which of these a section has depends on its kind. */
+export type HomeContent = { own?: Greeting | null; cards?: (HomeCard | BigCard)[]; slides?: Slide[]; look?: 'shelf' | 'tiles'; category?: string | null; ids?: string[] };
+export type AdminSection = { id: string; kind: string; title: string; note: string; content: HomeContent; hidden: boolean };

@@ -3,7 +3,10 @@ app's former local `src/data/catalog.ts`."""
 from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
 
+from app.db.seed_home import FIRST_COUPON, HOME
 from app.models.catalog import Category, Service
+from app.models.coupon import Coupon
+from app.models.home import HomeSection
 
 CATEGORIES = [
     ("cleaning", "Cleaning", "broom", "clean", 1),
@@ -105,7 +108,7 @@ SERVICES = [
 
 
 def seed(conn: Connection) -> None:
-    """Add whatever the catalog doesn't have yet, as part of the caller's transaction. Existing rows are left alone."""
+    """Add whatever the catalog and the home page don't have yet, as part of the caller's transaction. Existing rows are left alone."""
     with Session(conn) as db:
         have = set(db.scalars(select(Category.slug)))
         for slug, label, icon, tint, sort in CATEGORIES:
@@ -115,4 +118,10 @@ def seed(conn: Connection) -> None:
         for place, s in enumerate(SERVICES):
             if s["id"] not in have:
                 db.add(Service(**s, sort=place))
+        have = set(db.scalars(select(HomeSection.id)))
+        for place, (id, kind, title, note, content) in enumerate(HOME):
+            if id not in have:
+                db.add(HomeSection(id=id, kind=kind, title=title, note=note, content=content, sort=place))
+        if not db.get(Coupon, FIRST_COUPON["code"]):
+            db.add(Coupon(**FIRST_COUPON))
         db.commit()

@@ -1,6 +1,6 @@
 # Fixora Admin
 
-The website for running Fixora: income, bookings, customers, workers, support, and the services, prices and photos in the app.
+The website for running Fixora: income, bookings, customers, workers, support, and what the app shows: services, prices, photos, offers and its home page.
 It uses the same backend and database as the app.
 
 First set up the backend ([Backend README](../fixora-backend/README.md)), then run `npm install` here once.
@@ -43,8 +43,22 @@ Changes compare with the same number of days just before. For today, that is yes
 - Only use an old, crossed-out price that you really charged before.
 - A new category has no workers at first: approve someone who chose it as a skill, or nobody can take its bookings.
 
-The visit fee, GST and Fixora's share are still set in `fixora-backend/app/services/pricing.py`, and offers and the home page's banners in
-the app's code.
+The visit fee, GST and Fixora's share are still set in `fixora-backend/app/services/pricing.py`.
+
+## Offers
+
+- An offer takes off a percentage or an amount. You can limit it to a first booking, one category, a smallest order, some days, or a number of uses.
+- **Fixora pays for the discount**, not the worker. While you type, the form shows what a booking would bring and warns you when you would lose money.
+- A **secret code** isn't shown in the cart: only people you tell can type it.
+- Turning an offer off works at once, also for someone who already has it in their cart. Bookings already made keep their discount.
+- A cancelled booking gives its use back.
+
+## App home page
+
+- The phone shows the page as customers see it now. Click a part of it, or its name in the list, to change it.
+- The greeting follows the season by itself, or shows your own words between two dates.
+- A spotlight card can belong to an offer: it shows only while the offer runs, and tapping it puts the offer in the cart.
+- Cards for hidden services leave by themselves and come back when you show the service again.
 
 ## Put it online
 
@@ -62,5 +76,6 @@ If you add or change `VITE_API_URL` later, deploy fixora-admin again: it is read
 
 - `npm run check` checks the types; `npm run build` makes the files for a server in `dist/`.
 - `src/charts.tsx` draws the charts, `src/pages/` has one file per page, `src/types.ts` mirrors the backend's schemas.
+- `src/phone.tsx` draws the home page's preview. When you change that page in the app, change it here too.
 - `src/appIcons.tsx` copies the app's icons and colours, and `public/photos/` the photos that come with the app: change them together.
-- The backend side is `app/api/routes/crm.py`, `admin_catalog.py` and `photos.py`, and `app/services/stats.py`. Every change made here is written to `admin_log`.
+- The backend side is `app/api/routes/crm.py`, `admin_catalog.py`, `photos.py`, `coupons.py` (offers) and `home.py`, and `app/services/stats.py`. Every change made here is written to `admin_log`.

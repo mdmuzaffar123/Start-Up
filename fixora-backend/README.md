@@ -88,6 +88,9 @@ The first run creates the SQLite database `fixora.db` and seeds the catalog.
 | GET, POST | `/support` | My support requests; send one |
 | POST | `/assistant` | Ask the assistant; works logged out too |
 | POST | `/visits` | Count that the app was opened today; works logged out too |
+| GET | `/home` | What the app's home page shows now |
+| GET | `/coupons` | The offers I can use; logged out, all that are shown |
+| GET | `/coupons/{code}` | Check a code I typed, or say why it doesn't work |
 | GET | `/photos/{id}.jpg` | A photo uploaded on the admin website |
 | | `/admin/api/…` | For the [admin website](../fixora-admin/README.md): numbers in `ADMIN_PHONES` only |
 | GET | `/admin` | The older, simple admin page |
@@ -177,7 +180,7 @@ offers to send anything else to the support team.
 
 ## Admin website
 [`fixora-admin`](../fixora-admin/README.md) shows income, bookings, customers and workers, and is where you approve workers,
-answer support requests, record payments and change services, prices and photos. Uploaded photos are kept in the database. Set `ADMIN_PHONES` to your number, like `+919876543210`, and restart to use it.
+answer support requests, record payments and change services, prices, photos, offers and the app's home page. Uploaded photos are kept in the database. Set `ADMIN_PHONES` to your number, like `+919876543210`, and restart to use it.
 Each change is saved in `admin_log` with who made it and when. The older, simple page at `/admin` still works too.
 
 `python -m app.demo` runs a separate practice server on port 8020 with a year of made-up data, in `demo.db`. It never opens your
@@ -209,7 +212,7 @@ app/
   api/
     deps.py            get_db, get_current_user
     routes/            health, auth, catalog, bookings, addresses, partner, partner_profile, payments, account, assistant, visits,
-                       photos; admin, crm and admin_catalog (for the admin website)
+                       photos, coupons and home (the app's side and the admin website's), admin, crm and admin_catalog (admin website)
   services/            pricing and bookable slots (both mirrored in the app), job status changes,
                        payments, wallet, login (SMS, WhatsApp, email, Google), the assistant, distances, notifications,
                        the dashboard's numbers, the log of admin changes

@@ -12,6 +12,9 @@ const PATHS = {
   customers: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.4-3.6 3-5.5 6.5-5.5s6.1 1.9 6.5 5.5M16 5a3.3 3.3 0 0 1 0 6.2M18.5 15c1.8.8 2.8 2.5 3 5',
   workers: 'M14.5 6.5a4.5 4.5 0 0 1 5.8-1.3l-2.9 2.9 1.5 1.5 2.9-2.9a4.5 4.5 0 0 1-6 5.7L8 20.2a2.1 2.1 0 0 1-3-3l7.8-7.8a4.5 4.5 0 0 1 1.7-2.9Z',
   services: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
+  offers: 'M4 7h16v3.5a1.5 1.5 0 0 0 0 3V17H4v-3.5a1.5 1.5 0 0 0 0-3V7ZM14.5 7v1.5M14.5 11.25v1.5M14.5 15.5V17',
+  home: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM10 7h4M10 10h4M11 18h2',
+  more: 'M4 7h16M4 12h16M4 17h16',
   support: 'M4 5h16v11H9.5L5 20v-4H4V5ZM8 9.5h8M8 12.5h5',
   activity: 'M12 21a9 9 0 1 0-8.5-6M3 20v-5h5M12 7.5V12l3 2',
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4',
@@ -231,4 +234,21 @@ export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
 export const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="part"><h3>{title}</h3>{children}</section>
 );
+
+// --- Forms
+
+/** A whole number someone typed, or 0. */
+export const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : 0);
+
+export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
+  <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>
+);
+
+/** A few choices, side by side. */
+export const Choice = <T extends string>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) => (
+  <div className="tabs" role="group" aria-label={label}>
+    {options.map(([id, text]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => value !== id && onPick(id)}>{text}</button>)}
+  </div>
+);
+
 export const Call = ({ to, children }: { to: string; children: ReactNode }) => (to.startsWith('+') ? <a href={`tel:${to}`}>{children}</a> : <>{children}</>);

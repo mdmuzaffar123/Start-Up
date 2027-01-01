@@ -6,13 +6,27 @@ import { GST_PERCENT, VISIT_FEE } from '@/lib/money';
 /** `pkg` is the chosen package's name, or null for a service without packages. */
 export type CartLine = { id: string; pkg: string | null; qty: number };
 
+/** A discount code, as the server describes it. */
+export type Coupon = {
+  code: string;
+  title: string;
+  detail: string;
+  /** Either a percentage, with an optional most, or an amount. */
+  percent: number | null;
+  maxOff: number | null;
+  amount: number | null;
+  /** On services of the category, if it is only for one. */
+  minSpend: number;
+  categorySlug: string | null;
+};
+
 type CartState = {
   lines: CartLine[];
-  coupon: string | null;
+  coupon: Coupon | null;
   /** Adds the service's first package unless one is given. */
   add: (id: string, pkg?: string) => void;
   setQty: (line: CartLine, qty: number) => void;
-  applyCoupon: (code: string | null) => void;
+  applyCoupon: (coupon: Coupon | null) => void;
   clear: () => void;
 };
 
@@ -43,7 +57,7 @@ export const useCart = create<CartState>((set) => ({
         .map((l) => (sameLine(l, line) ? { ...l, qty: Math.min(MAX_QTY, qty) } : l))
         .filter((l) => l.qty > 0),
     })),
-  applyCoupon: (code) => set({ coupon: code }),
+  applyCoupon: (coupon) => set({ coupon }),
   clear: () => set({ lines: [], coupon: null }),
 }));
 
@@ -66,11 +80,25 @@ export type Bill = {
   total: number;
 };
 
+const percent = (amount: number, pct: number) => Math.round((amount * pct) / 100);
+
+/** How much of the cart a coupon counts. */
+export const couponSpend = (coupon: Coupon, lines: CartLine[]) =>
+  lines
+    .filter((l) => !coupon.categorySlug || useCatalog.getState().serviceById(l.id)?.categorySlug === coupon.categorySlug)
+    .reduce((sum, l) => sum + linePrice(l) * l.qty, 0);
+
+export function couponOff(coupon: Coupon, lines: CartLine[]): number {
+  const spend = couponSpend(coupon, lines);
+  if (spend < coupon.minSpend) return 0;
+  return coupon.percent ? Math.min(percent(spend, coupon.percent), coupon.maxOff ?? spend) : Math.min(coupon.amount ?? 0, spend);
+}
+
 /**
- * Previews the bill. The server decides the real price (`app/services/pricing.py`)
+ * Previews the bill. The server decides the real price (`app/services/pricing.py` and `coupons.py`)
  * and refuses the booking if this differs, so keep the two in step.
  */
-export function computeBill(lines: CartLine[], coupon: string | null, isPlus: boolean): Bill {
+export function computeBill(lines: CartLine[], coupon: Coupon | null, isPlus: boolean): Bill {
   let itemTotal = 0;
   let count = 0;
   for (const line of lines) {
@@ -79,9 +107,10 @@ export function computeBill(lines: CartLine[], coupon: string | null, isPlus: bo
     count += line.qty;
   }
   const visitFee = isPlus || itemTotal === 0 ? 0 : VISIT_FEE;
-  const couponDiscount = coupon === 'FIXORA20' ? Math.min(400, Math.round((itemTotal * 20) / 100)) : 0;
-  const plusDiscount = isPlus ? Math.min(400, Math.round((itemTotal * 10) / 100)) : 0;
+  const most = Math.max(0, itemTotal + visitFee - 1); // at least ₹1 is left to pay
+  const couponDiscount = coupon ? Math.min(couponOff(coupon, lines), most) : 0;
+  const plusDiscount = isPlus ? Math.min(400, percent(itemTotal, 10), most - couponDiscount) : 0;
   const taxable = itemTotal + visitFee - couponDiscount - plusDiscount;
-  const tax = Math.round((Math.max(0, taxable) * GST_PERCENT) / 100);
-  return { count, itemTotal, visitFee, couponDiscount, plusDiscount, tax, total: Math.max(0, taxable + tax) };
+  const tax = percent(taxable, GST_PERCENT);
+  return { count, itemTotal, visitFee, couponDiscount, plusDiscount, tax, total: taxable + tax };
 }

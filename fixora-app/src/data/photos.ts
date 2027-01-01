@@ -54,6 +54,9 @@ const CATEGORY: Record<string, PhotoName> = {
   pest: 'mosquito',
 };
 
+/** A photo by its name here, or by its web address. */
+export const photoCalled = (name: string): ImageSourcePropType | undefined => (name.includes(':') ? { uri: name } : photos[name as PhotoName]);
+
 /** The one uploaded on the admin website, or the app's own, which has the same name as the service's id. */
 export const servicePhoto = (s: Service): ImageSourcePropType | undefined => (s.image ? { uri: s.image } : photos[s.id as PhotoName]);
 export const categoryPhoto = (c: Category): ImageSourcePropType | undefined => (c.image ? { uri: c.image } : photos[CATEGORY[c.slug]]);
