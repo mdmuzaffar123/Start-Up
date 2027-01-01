@@ -36,7 +36,7 @@ CANCEL = ("cancel", "radd", "nahi chahiye", "nahin chahiye", "रद्द", "�
 REFUND = ("refund", "money back", "paisa wapas", "paise wapas", "paisa vapas", "paise vapas", "रिफंड", "पैसा वापस", "पैसे वापस")
 MOVE = ("reschedul", "postpone", "prepone", "change the time", "change time", "change my booking", "change the date", "change date", "another time", "different time", "shift", "move!", "moving", "time badal", "time change", "date badal", "समय बदल", "टाइम बदल")
 TRACK = ("where", "track", "kaha", "kidhar", "kab aa", "kab tak", "late!", "delay", "eta!", "how long until", "how far", "arriv", "reach", "status", "update", "on the way", "not come", "nahi aaya", "nahin aaya", "कहाँ", "कहां", "कब", "नहीं आया")
-MINE = ("my booking", "my professional", "my order", "meri booking", "mera booking", "booking", "professional", "बुकिंग")
+MINE = ("my booking", "my professional", "my order", "meri booking", "mera booking", "booking", "professional", "partner", "बुकिंग")
 START_CODE = ("otp", "start code", "code for", "ओटीपी")
 INVOICE = ("invoice", "receipt", "gst", "bill", "बिल")
 WALLET = ("wallet", "balance", "add money", "cashback", "वॉलेट")
@@ -46,7 +46,7 @@ REFER = ("refer", "invite", "friend")
 PAY = ("pay", "upi!", "card!", "cash!", "bhugtan", "पेमेंट", "भुगतान")
 ADDRESS = ("address", "location", "pata badal", "पता")
 AGAIN = ("guarantee", "warranty", "again", "still not", "not fixed", "came back", "dobara", "phir se", "वारंटी", "फिर से", "दोबारा")
-JOIN = ("work with", "job with", "become a", "register as", "join as", "kaam chahiye", "naukri")
+JOIN = ("work with", "job with", "become a", "be a partner", "register as", "join as", "kaam chahiye", "naukri")
 PRICE = ("price", "cost", "rate!", "rates!", "charge", "how much", "kitna", "kitne", "book!", "need", "want", "chahiye", "karwana", "karana", "कितना", "कितने", "चाहिए")
 HELLO = ("hi!", "hello", "hey!", "namaste", "namaskar", "good morning", "good evening", "नमस्ते")
 THANKS = ("thank", "thanks", "dhanyavad", "shukriya", "great!", "धन्यवाद", "शुक्रिया")
@@ -228,7 +228,7 @@ def _status(b: Booking) -> AnswerOut:
         return AnswerOut(text=f"{pro} has accepted {what} for {_when(b)}. You can follow them on the map once they set off.", buttons=[_track(b), *call, *_change_buttons(b)])
     if late >= 0:
         return AnswerOut(text=f"I'm sorry, nobody has accepted {what} yet and its start time, {_when(b)}, has passed. Pick a new time and we'll look again, or cancel for free.", buttons=[*_change_buttons(b), tell])
-    return AnswerOut(text=f"{what} is booked for {_when(b)}. We're still finding a professional, and you'll get a notification when someone accepts.", buttons=[_track(b), *_change_buttons(b)])
+    return AnswerOut(text=f"{what} is booked for {_when(b)}. We're still finding a partner, and you'll get a notification when someone accepts.", buttons=[_track(b), *_change_buttons(b)])
 
 
 def _choose(options: list[Booking], question: str, command: str) -> AnswerOut:
@@ -274,7 +274,7 @@ def _move(db: Session, user: User, code: str | None, day: date | None, time: str
         return AnswerOut(text=f"{gone}Pick a time for {_day(day)}.", expecting=Command(name="move", code=b.code, date=day), buttons=[
             Button(label=_clock(t), command=Command(name="move_to", code=b.code, date=day, time=t)) for t in free[day]])
     gone = f"There are no free times for {_day(day)}. " if day else ""
-    again = f" {_first(b.pro_name)} agreed to the current time, so we'd look for a professional again." if b.partner_id else ""
+    again = f" {_first(b.pro_name)} agreed to the current time, so we'd look for a partner again." if b.partner_id else ""
     return AnswerOut(text=f"{gone}{_title(b)} is set for {_when(b)}. Which day suits you? Moving is free.{again}", expecting=Command(name="move", code=b.code, time=time), buttons=[
         Button(label=_day(d)[0].upper() + _day(d)[1:], command=Command(name="move", code=b.code, date=d, time=time)) for d in free])
 
@@ -316,7 +316,7 @@ def _do(db: Session, user: User | None, c: Command) -> AnswerOut:
         return AnswerOut(text="I can't find that booking.", buttons=[Button(label="My bookings", href="/(tabs)/bookings")])
     if c.name == "move_to" and c.date and c.time:
         bookings.reschedule(db, b, c.date, c.time)
-        return AnswerOut(text=f"Done. {_title(b)} is now set for {_when(b)}. You'll get a notification when a professional accepts.", changed=True, buttons=[_track(b)])
+        return AnswerOut(text=f"Done. {_title(b)} is now set for {_when(b)}. You'll get a notification when a partner accepts.", changed=True, buttons=[_track(b)])
     if c.name == "cancel_yes":
         paid = b.payment_status == "paid"
         bookings.cancel(db, b)
@@ -381,7 +381,7 @@ def _refund(db: Session, user: User, mine: list[Booking]) -> AnswerOut:
         return AnswerOut(text=f"{amount} was sent back the way you paid. Banks usually take 5 to 7 working days.", buttons=[Button(label="It hasn't arrived", command=Command(name="tell_team", code=refunded.code, topic="Payments & refunds"))])
     paid = next((b for b in _upcoming(mine) if b.payment_status == "paid" and b.status in CHANGEABLE), None)
     if paid:
-        return AnswerOut(text=f"You've paid ₹{paid.total:,} for {_title(paid)}. If you cancel it before the professional sets off, you get all of it back.", buttons=[Button(label="Cancel booking", command=Command(name="cancel", code=paid.code))])
+        return AnswerOut(text=f"You've paid ₹{paid.total:,} for {_title(paid)}. If you cancel it before the partner sets off, you get all of it back.", buttons=[Button(label="Cancel booking", command=Command(name="cancel", code=paid.code))])
     return AnswerOut(text="I can't see a refund on your account. If you're expecting one, tell our team.", buttons=[Button(label="Tell the team", command=Command(name="tell_team", topic="Payments & refunds"))])
 
 
@@ -420,7 +420,7 @@ def _general(db: Session, user: User | None, q: str, mine: list[Booking]) -> Ans
     if _says(q, REFER):
         return AnswerOut(text=f"Share your code. When your friend's first job is finished, you both get ₹{now.referral_reward} in your wallet.", buttons=[Button(label="Invite a friend", href="/refer")])
     if _says(q, JOIN):
-        return AnswerOut(text="You can register as a professional in the app. Our team checks your ID before your first job.", buttons=[Button(label="Join as a professional", href="/partner")])
+        return AnswerOut(text="You can register as a partner in the app. Our team checks your ID before your first job.", buttons=[Button(label="Join as a partner", href="/partner")])
     return None
 
 
@@ -432,14 +432,14 @@ def _answer(db: Session, user: User | None, message: str) -> AnswerOut:
 
     if _says(q, DANGER) or (_says(q, ("gas leak",)) and not _says(q, ("ac!",))):
         return AnswerOut(text="If anyone is in danger, call 112 now. Then tell me what happened and I'll send it to our team.", buttons=[
-            Button(label="Call 112", href="tel:112"), Button(label="Tell the team", command=Command(name="tell_team", topic="Professional’s conduct"))])
+            Button(label="Call 112", href="tel:112"), Button(label="Tell the team", command=Command(name="tell_team", topic="Partner’s conduct"))])
     if _says(q, HUMAN):
         return _tell_team(db, user, None, None, code) if user else LOG_IN
     if _says(q, REFUND):
         return _refund(db, user, mine) if user else LOG_IN
     if _says(q, CANCEL):
         if _says(q, ("charge", "fee", "policy", "free")):
-            return AnswerOut(text="Cancelling is free until your professional sets off, and you get back anything you paid.")
+            return AnswerOut(text="Cancelling is free until your partner sets off, and you get back anything you paid.")
         return _ask_cancel(db, user, code) if user else LOG_IN
     if _says(q, MOVE):
         return _move(db, user, code, _find_day(q), _find_time(q)) if user else LOG_IN
@@ -462,7 +462,7 @@ def _answer(db: Session, user: User | None, message: str) -> AnswerOut:
         if not user:
             return LOG_IN
         b = next((b for b in upcoming if b.status in ("assigned", "on_the_way")), None)
-        return AnswerOut(text=f"Your start code for {_title(b)} is {b.start_otp}. Share it only when {_first(b.pro_name)} is at your door.", buttons=[_track(b)]) if b else AnswerOut(text="You'll get a 4-digit start code once a professional accepts your booking. Never share your login code with anyone.")
+        return AnswerOut(text=f"Your start code for {_title(b)} is {b.start_otp}. Share it only when {_first(b.pro_name)} is at your door.", buttons=[_track(b)]) if b else AnswerOut(text="You'll get a 4-digit start code once a partner accepts your booking. Never share your login code with anyone.")
     if _says(q, INVOICE) and not _says(q, PAY):
         done = next((b for b in mine if b.status == "completed"), None)
         return AnswerOut(text=f"Here is your latest finished visit: {_title(done)}. You can download its invoice there.", buttons=[Button(label="Get the invoice", href=f"/rate?code={done.code}")]) if done else AnswerOut(text="You can download an invoice once a visit is finished.")

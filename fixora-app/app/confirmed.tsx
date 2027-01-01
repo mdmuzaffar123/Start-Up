@@ -11,7 +11,7 @@ import { formatSlot } from '@/lib/slots';
 import { inr } from '@/lib/money';
 
 const steps = [
-  { title: 'Professional assigned', desc: "You'll see their name on your booking.", done: false },
+  { title: 'Partner assigned', desc: "You'll see their name on your booking.", done: false },
   { title: 'Live tracking opens', desc: 'Follow them on the map once they leave for your address.', done: false },
   { title: 'Share the start OTP', desc: 'A 4-digit code starts the job — never share before they arrive.', done: false },
   { title: 'Check the work', desc: 'Go through the checklist together, then rate the visit.', done: false },
@@ -43,7 +43,7 @@ export default function Confirmed() {
         <View style={{ marginBottom: 18 }}><SuccessTick size={72} bg={C.brand} /></View>
         <Text variant="h1" color={C.surface} center>Booking confirmed</Text>
         <Text variant="small" center color={C.brandMint} style={{ marginTop: 7 }}>
-          We're matching a verified professional near you.
+          We're matching a verified partner near you.
         </Text>
       </View>
 
@@ -80,7 +80,7 @@ export default function Confirmed() {
         <Icon name="calendar" size={18} color={C.brand} />
         <View style={{ flex: 1 }}>
           <Text variant="bodyStrong">Free to reschedule or cancel</Text>
-          <Text variant="small" color={C.muted} style={{ marginTop: 2 }}>Any time before your professional sets off.</Text>
+          <Text variant="small" color={C.muted} style={{ marginTop: 2 }}>Any time before your partner sets off.</Text>
         </View>
       </Card>
     </Screen>

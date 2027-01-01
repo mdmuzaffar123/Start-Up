@@ -8,12 +8,12 @@ import { useCatalog } from '@/store/catalog';
 import type { Rules } from '@/data/rules';
 
 const forCustomers = (r: Rules) => [
-  { h: '1. Using Fixora', b: 'Fixora connects you with independent, background-verified service professionals. By booking, you agree to provide safe access to your premises and accurate job details.' },
+  { h: '1. Using Fixora', b: 'Fixora connects you with independent, verified service partners. By booking, you agree to provide safe access to your premises and accurate job details.' },
   { h: '2. Bookings & pricing', b: `Prices shown are indicative and may change after an on-site inspection. Final charges, including a visit fee where applicable${r.gstPercent ? ` and ${r.gstPercent}% GST` : ''}, are confirmed before work begins.` },
   { h: '3. Payments', b: 'You may pay by UPI, card, Fixora wallet or cash after service. Wallet money can be spent on Fixora but cannot be transferred or withdrawn. Refunds go back the way you paid.' },
-  { h: '4. Cancellations', b: 'You can reschedule or cancel for free until your professional sets off.' },
+  { h: '4. Cancellations', b: 'You can reschedule or cancel for free until your partner sets off.' },
   { h: '5. Service guarantee', b: 'Eligible services carry a 30-day re-service guarantee. Report issues from Help & support within the window and we will arrange a free revisit.' },
-  { h: '6. Conduct & safety', b: 'Harassment of professionals is not tolerated. Share the start OTP only once the professional arrives, and never before.' },
+  { h: '6. Conduct & safety', b: 'Harassment of partners is not tolerated. Share the start OTP only once the partner arrives, and never before.' },
   { h: '7. Liability', b: 'Fixora facilitates services but is not the direct provider. Our liability for any claim is limited to the value of the booking, to the extent permitted by law.' },
 ];
 
@@ -32,7 +32,7 @@ export default function Terms() {
   const professionals = useLocalSearchParams<{ for?: string }>().for === 'professionals';
   const rules = useCatalog((s) => s.rules);
   return (
-    <Screen edges={['top']} header={<Header title={professionals ? 'Terms for professionals' : 'Terms of Service'} />}>
+    <Screen edges={['top']} header={<Header title={professionals ? 'Terms for partners' : 'Terms of Service'} />}>
       <View style={{ paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 32 }}>
         <Text variant="small" color={C.muted} style={{ marginBottom: 18 }}>Last updated 31 December 2026</Text>
         {(professionals ? forProfessionals(rules) : forCustomers(rules)).map((s) => (

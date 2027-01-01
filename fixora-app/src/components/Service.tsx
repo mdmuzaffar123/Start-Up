@@ -29,8 +29,8 @@ export function ServiceFacts({ service, time = true }: { service: Service; time?
   return (
     <Row style={{ gap: 5 }}>
       <Icon name={service.rating ? 'star' : 'sparkle'} size={12} color={service.rating ? C.warn : C.brand} filled />
-      <Text variant="small" color={service.rating ? C.ink : C.brandDark} style={{ fontFamily: 'Inter_600SemiBold' }}>{service.rating ? service.rating.toFixed(2) : 'New'}</Text>
-      {!!service.reviews && <Text variant="small" color={C.faint}>({service.reviews})</Text>}
+      <Text variant="small" color={service.rating ? C.ink : C.brandDark} style={{ fontFamily: 'Inter_600SemiBold' }}>{service.rating ? service.rating.toFixed(1) : 'New'}</Text>
+      {!!service.rating && !!service.reviews && <Text variant="small" color={C.faint}>({service.reviews.toLocaleString('en-IN')})</Text>}
       {time && <Text variant="small" color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>· {service.durationLabel}</Text>}
     </Row>
   );

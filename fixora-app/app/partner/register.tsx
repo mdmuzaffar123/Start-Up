@@ -80,7 +80,7 @@ export default function Register() {
         <View style={{ flex: 1 }}>
           <Text variant="bodyStrong" color={C.surface}>{p("You aren't registered yet")}</Text>
           <Text variant="caption" color={C.brandMint} style={{ marginTop: 2 }}>
-            {p('Fill this in once. We check every professional, to keep customers and workers safe.')}
+            {p('Fill this in once. We check every partner, to keep customers and workers safe.')}
           </Text>
         </View>
       </View>
@@ -129,7 +129,7 @@ export default function Register() {
         <View style={{ height: 14 }} />
         <Checkbox checked={terms} onToggle={() => setTerms((v) => !v)} label={p('Agree to the terms and conditions')}>
           {p('I have read and agree to:')}{' '}
-          <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push({ pathname: '/terms', params: { for: 'professionals' } })}>{p('Terms and Conditions for professionals')}</Text>
+          <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push({ pathname: '/terms', params: { for: 'professionals' } })}>{p('Terms and Conditions for partners')}</Text>
           {', '}
           <Text variant="smallStrong" accessibilityRole="link" color={C.brandDark} onPress={() => router.push('/privacy')}>{p('Privacy policy')}</Text>
         </Checkbox>

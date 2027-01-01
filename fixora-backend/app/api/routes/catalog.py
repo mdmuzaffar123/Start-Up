@@ -7,6 +7,7 @@ from app.api.deps import get_db
 from app.models.catalog import Category, Service
 from app.schemas.catalog import CategoryOut, ServiceOut
 from app.services.offer import on_offer
+from app.services.ratings import ratings
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
@@ -24,9 +25,9 @@ def list_services(category: str | None = None, hidden: bool = False, db: Session
     if category:
         q = q.where(Service.category_slug == category)
     if not hidden:
-        return db.scalars(q.where(on_offer())).all()
-    offered = set(db.scalars(select(Service.id).where(on_offer())))
-    return [ServiceOut.model_validate(s).model_copy(update={"hidden": s.id not in offered}) for s in db.scalars(q)]
+        q = q.where(on_offer())
+    offered, stars = set(db.scalars(select(Service.id).where(on_offer()))), ratings(db)
+    return [ServiceOut.model_validate(s).model_copy(update={"hidden": s.id not in offered, **stars.get(s.id, {})}) for s in db.scalars(q)]
 
 
 @router.get("/services/{service_id}", response_model=ServiceOut)
@@ -34,4 +35,4 @@ def get_service(service_id: str, db: Session = Depends(get_db)):
     svc = db.scalars(select(Service).where(Service.id == service_id, on_offer())).first()
     if not svc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Service not found")
-    return svc
+    return ServiceOut.model_validate(svc).model_copy(update=ratings(db).get(svc.id, {}))

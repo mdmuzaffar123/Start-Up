@@ -29,7 +29,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Fixora uses your location to fill in your address, and to show customers where their professional is."
+          "locationWhenInUsePermission": "Fixora uses your location to fill in your address, and to show customers where their partner is."
         }
       ]
     ]

@@ -128,8 +128,8 @@ function Sheet({ payment, what, close }: Pending) {
     return () => clearTimeout(id);
   }, [stage, leave]);
 
-  const label = { booking: 'Your booking', tip: 'Tip for your professional', topup: 'Money for your wallet', plus: 'Fixora Plus', gift: 'Gift card', settle: "Fixora's share" }[what.purpose];
-  const done = { booking: 'Your booking is paid.', tip: 'All of it goes to your professional.', topup: "It's in your wallet.", plus: "You're a Plus member now.", gift: 'Your gift card is ready to share.', settle: 'Your balance is up to date.' }[what.purpose];
+  const label = { booking: 'Your booking', tip: 'Tip for your partner', topup: 'Money for your wallet', plus: 'Fixora Plus', gift: 'Gift card', settle: "Fixora's share" }[what.purpose];
+  const done = { booking: 'Your booking is paid.', tip: 'All of it goes to your partner.', topup: "It's in your wallet.", plus: "You're a Plus member now.", gift: 'Your gift card is ready to share.', settle: 'Your balance is up to date.' }[what.purpose];
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>

@@ -12,6 +12,7 @@ import { formatMoment } from '@/lib/slots';
 import { inr } from '@/lib/money';
 import { notify } from '@/lib/dialog';
 import { useAccount } from '@/store/account';
+import { useCatalog } from '@/store/catalog';
 import { pay } from '@/store/payment';
 
 const WORDS = ['', 'Poor', 'Below par', 'Okay', 'Good', 'Excellent'];
@@ -27,7 +28,7 @@ export default function Rate() {
 }
 
 function RateBooking({ booking }: { booking: Booking }) {
-  const pro = booking.proName?.split(' ')[0] ?? 'your professional';
+  const pro = booking.proName?.split(' ')[0] ?? 'your partner';
   const [rating, setRating] = useState(booking.rating ?? 0);
   const [review, setReview] = useState('');
   const [saving, setSaving] = useState(false);
@@ -45,6 +46,7 @@ function RateBooking({ booking }: { booking: Booking }) {
     try {
       // Already rated if they came back from an unfinished tip payment.
       if (!booking.rating) await useBooking.getState().rate(booking.code, { rating, tags: tags.map((i) => TAGS[i]), review: review.trim() });
+      useCatalog.getState().hydrate(); // the service's stars now count this one
     } catch (e) {
       notify("Couldn't save your rating", (e as Error).message);
       setSaving(false);

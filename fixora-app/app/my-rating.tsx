@@ -29,7 +29,7 @@ export default function MyRating() {
               {[1, 2, 3, 4, 5].map((n) => <Icon key={n} name="star" size={22} color={n <= Math.round(rating ?? 0) ? C.warn : C.borderStrong} filled />)}
             </Row>
             <Text variant="small" center color={C.muted} style={{ marginTop: 12 }}>
-              {rating ? `From ${account.customerRatings} visit${account.customerRatings === 1 ? '' : 's'}` : account || !error ? 'No rating yet. Professionals can rate you once a visit is done.' : error}
+              {rating ? `From ${account.customerRatings} visit${account.customerRatings === 1 ? '' : 's'}` : account || !error ? 'No rating yet. Partners can rate you once a visit is done.' : error}
             </Text>
           </Card>
           <Card raised>

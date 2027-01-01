@@ -13,7 +13,7 @@ import { useP } from '@/store/i18n';
 const POINTS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'pin', title: 'Jobs near you', text: 'Go online when you want to work.' },
   { icon: 'rupee', title: 'Know your pay first', text: 'See what you earn before you accept a job.' },
-  { icon: 'shield', title: 'A verified profile', text: 'Our team checks every professional once.' },
+  { icon: 'shield', title: 'A verified profile', text: 'Our team checks every partner once.' },
 ];
 
 /** What a professional sees before logging in: log in, or register for the first time. */
@@ -31,7 +31,7 @@ export function PartnerWelcome() {
         </Row>
         <View style={{ flex: 1, justifyContent: 'center', gap: 26, paddingBottom: 16 }}>
           <View>
-            <Text variant="overline" color={C.accent}>{p('Fixora for professionals')}</Text>
+            <Text variant="overline" color={C.accent}>{p('Fixora for partners')}</Text>
             <Text variant="hero" color={C.surface} style={{ marginTop: 10 }}>{p('Your skill.')}{'\n'}{p('Steady work.')}</Text>
           </View>
           {POINTS.map((point) => (
@@ -56,7 +56,7 @@ export function PartnerWelcome() {
           <Text variant="small" color={C.muted}>{p('New to Fixora?')}</Text>
           <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
         </Row>
-        <Button title={p('Register as a professional')} kind="secondary" full right={<Icon name="chevron" size={16} color={C.ink} />} onPress={() => router.push({ pathname: '/login', params: { next: 'partner', joining: '1' } })} />
+        <Button title={p('Register as a partner')} kind="secondary" full right={<Icon name="chevron" size={16} color={C.ink} />} onPress={() => router.push({ pathname: '/login', params: { next: 'partner', joining: '1' } })} />
         <Pressable accessibilityRole="button" onPress={() => router.replace('/(tabs)')} style={{ alignSelf: 'center', padding: 10, marginTop: 8 }}>
           <Text variant="smallStrong" color={C.brandDark}>{p('Go to the customer app')}</Text>
         </Pressable>

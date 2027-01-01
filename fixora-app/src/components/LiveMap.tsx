@@ -30,7 +30,7 @@ export function LiveMap({ home, pro, height }: { home: Point; pro: Point | null;
     >
       <Marker coordinate={at(home)} title="Your home" pinColor={C.accent} />
       {pro && (
-        <Marker coordinate={at(pro)} title="Your professional" anchor={{ x: 0.5, y: 0.5 }}>
+        <Marker coordinate={at(pro)} title="Your partner" anchor={{ x: 0.5, y: 0.5 }}>
           <View style={{ width: 44, height: 44, borderRadius: radius.pill, backgroundColor: C.surface, borderWidth: 2, borderColor: C.brand, alignItems: 'center', justifyContent: 'center' }}>
             <Scooter />
           </View>

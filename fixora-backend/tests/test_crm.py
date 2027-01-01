@@ -213,7 +213,7 @@ class CrmTest(ApiTest):
         self.ok("POST", f"/bookings/{code}/assign", partnerId=who)
         self.ok("POST", f"/partners/{who}/reject")
         self.assertEqual(self.listed()[0]["status"], "confirmed")
-        self.assertIn("Finding another professional", self.notes())
+        self.assertIn("Finding another partner", self.notes())
         self.ok("POST", f"/partners/{who}/approve")
         self.ok("POST", f"/bookings/{code}/assign", partnerId=who)
         self.client.post(f"/partner/jobs/{code}/set-off", headers=self.pro)

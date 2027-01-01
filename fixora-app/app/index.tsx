@@ -42,13 +42,13 @@ export default function Onboarding() {
           Home repairs,{'\n'}done right the{'\n'}first time.
         </Text>
         <Text variant="body" color={C.muted}>
-          Verified professionals, fixed upfront prices and a 30-day service guarantee — booked in under a minute.
+          Verified partners, fixed upfront prices and a 30-day service guarantee — booked in under a minute.
         </Text>
 
         <View style={{ gap: 12, marginTop: 4 }}>
-          <Button title="Get started" full onPress={() => router.push('/login')} />
+          <Button title="Continue as Customer" full onPress={() => router.push('/login')} />
           <Button
-            title="I am a professional"
+            title="Continue as Partner"
             kind="secondary"
             full
             right={<Icon name="chevron" size={16} color={C.ink} />}

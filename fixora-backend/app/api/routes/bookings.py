@@ -70,7 +70,7 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
         return already
 
     if not user.phone:
-        raise _bad("Add your mobile number first, so the professional can reach you")
+        raise _bad("Add your mobile number first, so the partner can reach you")
     bookings.check_slot(body.date, body.time)
     address = own_address(db, user, body.address_id)
     priced = [_priced_item(line, db) for line in body.items]

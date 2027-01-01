@@ -1,5 +1,5 @@
 """Service catalog tables — fields mirror the app's Service/Category types."""
-from sqlalchemy import JSON, Boolean, Float, Integer, String
+from sqlalchemy import JSON, Boolean, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -26,8 +26,6 @@ class Service(Base):
     meta: Mapped[str] = mapped_column(String(200), default="")
     price: Mapped[int] = mapped_column(Integer)
     strike: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    rating: Mapped[float] = mapped_column(Float, default=4.8)
-    reviews: Mapped[str] = mapped_column(String(20), default="0")
     icon: Mapped[str] = mapped_column(String(40), default="broom")
     tint: Mapped[str] = mapped_column(String(20), default="clean")
     duration_label: Mapped[str] = mapped_column(String(40), default="")

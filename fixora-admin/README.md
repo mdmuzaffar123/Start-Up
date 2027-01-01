@@ -43,6 +43,7 @@ Changes compare with the same number of days just before. For today, that is yes
 - Nothing is deleted. **Hide** takes a service or a whole category out of the app, and you can show it again at any time.
 - Photos are made smaller in your browser and saved in the database. Use only photos you took or are allowed to use.
 - Only use an old, crossed-out price that you really charged before.
+- Stars come from customers who rated a finished booking. Nobody can type them in; a service without any says “New”.
 - A new category has no workers at first: approve someone who chose it as a skill, or nobody can take its bookings.
 
 ## Offers

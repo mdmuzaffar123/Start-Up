@@ -21,47 +21,46 @@ CATEGORIES = [
 
 
 def _new(id: str, category: str, name: str, meta: str, price: int, icon: str, tint: str, duration: str, included: list[str], strike: int | None = None) -> dict:
-    return dict(id=id, category_slug=category, name=name, meta=meta, price=price, strike=strike, rating=0, reviews="",
+    return dict(id=id, category_slug=category, name=name, meta=meta, price=price, strike=strike,
                 icon=icon, tint=tint, duration_label=duration, popular=False, included=included, packages=[])
 
 
 SERVICES = [
     dict(id="deep-2bhk", category_slug="cleaning", name="Deep cleaning — 2 BHK",
-         meta="4–5 hrs · 2 professionals · machine wash", price=2499, strike=3200,
-         rating=4.84, reviews="12.6k", icon="broom", tint="clean", duration_label="4–5 hrs", popular=True,
+         meta="4–5 hrs · 2 partners · machine wash", price=2499, strike=3200,
+         icon="broom", tint="clean", duration_label="4–5 hrs", popular=True,
          included=["Floor, skirting and corner scrubbing in every room",
                    "Bathroom hard-water and tile descaling, 2 bathrooms",
                    "Kitchen slab, cabinet fronts and sink degrease",
                    "Balcony, window grills and reachable glass",
                    "Fan, switchboard and light-fitting dusting"],
-         packages=[{"name": "Standard deep clean", "desc": "Dry + wet mopping, bathrooms, kitchen, balconies. 2 professionals.", "price": 2499},
+         packages=[{"name": "Standard deep clean", "desc": "Dry + wet mopping, bathrooms, kitchen, balconies. 2 partners.", "price": 2499},
                    {"name": "Premium + sofa shampoo", "desc": "Everything in Standard plus 5-seater sofa shampoo and chimney degrease.", "price": 3399}]),
     dict(id="bathroom", category_slug="cleaning", name="Bathroom deep clean",
          meta="60–75 min · per bathroom · hard-water scrub", price=499, strike=None,
-         rating=4.78, reviews="9.2k", icon="broom", tint="pest", duration_label="60–75 min", popular=True,
+         icon="broom", tint="pest", duration_label="60–75 min", popular=True,
          included=["Floor, wall tile and grout descaling", "WC, washbasin and fittings sanitised", "Exhaust fan and mirror polish"],
          packages=[]),
     dict(id="sofa", category_slug="cleaning", name="Sofa shampoo — 5 seater",
          meta="90 min · foam + vacuum extraction", price=1099, strike=None,
-         rating=4.69, reviews="3.8k", icon="sofa", tint="carp", duration_label="90 min", popular=True,
+         icon="sofa", tint="carp", duration_label="90 min", popular=True,
          included=["Foam shampoo of all seats and cushions", "Vacuum extraction of dirt and mites", "Fabric-safe deodorise"],
          packages=[]),
     dict(id="kitchen", category_slug="cleaning", name="Kitchen + chimney degrease",
          meta="2–3 hrs · includes chimney filter wash", price=1349, strike=None,
-         rating=4.74, reviews="6.1k", icon="ac", tint="ac", duration_label="2–3 hrs", popular=True,
+         icon="ac", tint="ac", duration_label="2–3 hrs", popular=True,
          included=["Platform, tiles and cabinet degrease", "Chimney filter and hood wash", "Sink and drain descale"],
          packages=[]),
     dict(id="ac-service", category_slug="ac", name="AC service & gas refill",
          meta="60–90 min · per unit · jet wash", price=599, strike=None,
-         rating=4.79, reviews="8.1k", icon="ac", tint="ac", duration_label="60–90 min", popular=True,
+         icon="ac", tint="ac", duration_label="60–90 min", popular=True,
          included=["Filter and coil jet wash", "Gas pressure check and top-up", "Drainage and cooling test"],
          packages=[]),
     dict(id="tap-leak", category_slug="plumbing", name="Tap & pipe leak repair",
          meta="30–60 min · parts billed at MRP", price=249, strike=None,
-         rating=4.71, reviews="5.4k", icon="tap", tint="plumb", duration_label="30–60 min", popular=True,
+         icon="tap", tint="plumb", duration_label="30–60 min", popular=True,
          included=["Leak diagnosis and sealing", "Washer / cartridge replacement", "Post-fix pressure test"],
          packages=[]),
-    # No ratings yet: a rating of 0 shows as "New" in the app.
     _new("bath-fitting", "plumbing", "Tap & shower fitting", "30–45 min · bring your own fitting", 199, "tap", "plumb", "30–45 min",
          ["Old fitting removed", "New tap, shower or health faucet fitted", "Leak check before we leave"]),
     _new("drain-block", "plumbing", "Blocked drain cleaning", "45–60 min · sink, basin or floor drain", 349, "tap", "plumb", "45–60 min",
@@ -103,7 +102,7 @@ SERVICES = [
     _new("mens-grooming", "salon", "Men's haircut & beard", "45 min · for men", 299, "scissors", "salon", "45 min",
          ["Haircut of your choice", "Beard trim or shave", "Quick head massage"]),
     _new("massage", "salon", "Relaxing body massage", "60 min · women for women, men for men", 1299, "scissors", "salon", "60 min",
-         ["Full body oil massage", "Fresh sheet and towels", "Professional of your own gender"]),
+         ["Full body oil massage", "Fresh sheet and towels", "Therapist of your own gender"]),
 ]
 
 

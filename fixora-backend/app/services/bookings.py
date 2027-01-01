@@ -80,7 +80,7 @@ def assign(db: Session, booking: Booking, partner: Partner, by_admin: Callable[[
     when = f"{booking.code} on {booking.date:%d %b} at {booking.time}"
 
     def also():
-        _tell_worker(db, booking, "Job given to someone else", f"Fixora moved {when} to another professional.")
+        _tell_worker(db, booking, "Job given to someone else", f"Fixora moved {when} to another partner.")
         notify(db, partner.user_id, "New job for you", f"Fixora gave you {when}.", "/partner")
         _tell_customer(db, booking, f"{partner.name} is coming", f"They'll do {when}.")
         by_admin()
@@ -99,4 +99,4 @@ def free_worker(db: Session, partner_id: int) -> None:
     for job in jobs:
         for field, value in unassigned(job.history).items():
             setattr(job, field, value)
-        _tell_customer(db, job, "Finding another professional", f"Yours can no longer make {job.code}. We're looking for someone else.")
+        _tell_customer(db, job, "Finding another partner", f"Yours can no longer make {job.code}. We're looking for someone else.")

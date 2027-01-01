@@ -81,7 +81,7 @@ export default function PartnerProfile() {
           user?.login_email
             ? { label: p('Email'), icon: 'mail', meta: p('Verified'), go: '/profile-edit' }
             : { label: p('Verify email'), icon: 'mail', go: '/login?link=email' },
-          { label: p('Invite another professional'), icon: 'gift', go: () => { share(`${p('I work with Fixora. You can get jobs near you too. Install the Fixora app and tap "Work with Fixora".')}\n${STORE}`); } },
+          { label: p('Invite another partner'), icon: 'gift', go: () => { share(`${p('I work with Fixora. You can get jobs near you too. Install the Fixora app and tap "Work with Fixora".')}\n${STORE}`); } },
         ]}
       />
 

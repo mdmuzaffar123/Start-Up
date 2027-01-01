@@ -29,7 +29,6 @@ class ServiceIn(CamelModel):
     packages: list[PackageIn] = Field(default=[], max_length=6)
     popular: bool = False
     image: PhotoPath | None = None  # null: the photo that comes with the app, or the category's icon
-    clear_rating: bool = False  # drop a sample rating, so the app shows "New"
 
     @model_validator(mode="after")
     def _prices(self):
@@ -71,8 +70,8 @@ class AdminService(CamelModel):
     duration_label: str
     price: int
     strike: int | None
-    rating: float
-    reviews: str
+    rating: float = 0  # from customers, like in the app
+    reviews: int = 0
     popular: bool
     included: list[str]
     packages: list[AdminPackage]

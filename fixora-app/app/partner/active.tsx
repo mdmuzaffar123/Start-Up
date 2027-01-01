@@ -216,7 +216,7 @@ function ActiveJob({ job }: { job: MyJob }) {
         <LinkButton
           title={p("I can't do this job")}
           onPress={() =>
-            confirmAction(p('Give this job back?'), p('It goes back to other professionals.'), p('Give it back'), () =>
+            confirmAction(p('Give this job back?'), p('It goes back to other partners.'), p('Give it back'), () =>
               run(() => release(job.code), p("Couldn't give the job back"))
             )
           }

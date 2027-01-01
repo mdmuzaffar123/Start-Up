@@ -147,7 +147,7 @@ export default function Location() {
       )}
       {showForm && (
         <Text variant="caption" center color={C.faint}>
-          Professionals see only your area until they accept your booking.
+          Partners see only your area until they accept your booking.
         </Text>
       )}
     </Screen>

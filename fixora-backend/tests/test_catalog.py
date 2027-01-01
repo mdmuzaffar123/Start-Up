@@ -118,10 +118,34 @@ class CatalogTest(AdminTest):
         self.assertIn(id, self.shown())
         self.assertEqual([a.split()[0] for a in self.log()[:2]], ["Showed", "Hid"])
 
-    def test_clearing_a_sample_rating(self):
-        id = "tap-leak"
-        self.ok("POST", f"/catalog/services/{id}", self.form(id, clearRating=True))
-        self.assertEqual((self.shown()[id]["rating"], self.shown()[id]["reviews"]), (0, ""))
+    def test_ratings_come_from_customers(self):
+        one, other = self.add(), self.add()
+        stars = lambda id: [(s["rating"], s["reviews"]) for s in (self.shown()[id], self.client.get(f"/catalog/services/{id}").json(), self.service(id))]
+        self.assertEqual(stars(one), [(0, 0)] * 3)  # the app says "New"
+        pro = self.login()
+        self.client.post("/partner/register", json=WORKER | {"trades": ["cleaning"]}, headers=pro)
+        self.client.post("/partner/dev-approve", headers=pro)
+
+        def job(items, total, rating):
+            r = self.book(items=items, expectedTotal=total)
+            self.assertEqual(r.status_code, 201, r.text)
+            code = r.json()["code"]
+            for step, body in (("accept", {}), ("set-off", {}), ("start", {"startCode": r.json()["startOtp"]}), ("complete", {"paymentCollected": True})):
+                done = self.client.post(f"/partner/jobs/{code}/{step}", json=body, headers=pro)
+                self.assertEqual(done.status_code, 200, done.text)
+            if rating:
+                self.assertEqual(self.client.post(f"/bookings/{code}/rate", json={"rating": rating, "tags": [], "review": ""}, headers=self.auth).status_code, 200)
+
+        job([{"serviceId": one, "qty": 1}], 529, None)
+        self.assertEqual(stars(one), [(0, 0)] * 3)  # done, but not rated
+        job([{"serviceId": one, "qty": 1}, {"serviceId": other, "qty": 1}], 999, 5)
+        job([{"serviceId": one, "qty": 1}], 529, 4)
+        job([{"serviceId": one, "qty": 1}], 529, 4)
+        self.assertEqual(stars(one), [(4.3, 3)] * 3)
+        self.assertEqual(stars(other), [(5, 1)] * 3)
+
+    def test_no_made_up_ratings(self):
+        self.assertFalse([s["id"] for s in SERVICES if "rating" in s or "reviews" in s])
 
     def test_order(self):
         ids = [s["id"] for s in self.client.get("/catalog/services?category=cleaning").json()]
