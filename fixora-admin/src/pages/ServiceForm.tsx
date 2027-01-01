@@ -1,10 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { toast, uploadPhoto, useChange } from '../api';
+import { split } from '../bill';
 import { PARTS } from '../charts';
 import { inr } from '../format';
 import { Photo, PhotoPicker, type Chosen } from '../photo';
-import type { AdminService, CatalogData, Rules } from '../types';
-import { Badge, Confirm, Modal, Section } from '../ui';
+import type { AdminService, CatalogData } from '../types';
+import { Badge, Confirm, Field, Modal, Section, whole } from '../ui';
 
 type Pack = { name: string; desc: string; price: string };
 type Form = {
@@ -17,19 +18,6 @@ const fill = (s: AdminService): Form => ({
   name: s.name, categorySlug: s.categorySlug, durationLabel: s.durationLabel, meta: s.meta, price: String(s.price), strike: s.strike ? String(s.strike) : '',
   included: s.included.join('\n'), packages: s.packages.map((p) => ({ ...p, price: String(p.price) })), popular: s.popular, image: s.image, clearRating: false,
 });
-const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : 0);
-
-/** The same sums as fixora-backend/app/services/pricing.py, for one visit without offers. */
-function split(price: number, r: Rules) {
-  const percent = (n: number, p: number) => Math.floor((n * p + 50) / 100);
-  const gst = percent(price + r.visitFee, r.gstPercent);
-  const income = percent(price, r.platformFeePercent) + r.visitFee;
-  return { total: price + r.visitFee + gst, income, workers: price + r.visitFee - income, gst };
-}
-
-const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
-  <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>
-);
 
 export function ServiceForm({ data, service, category, onClose }: { data: CatalogData; service?: AdminService; category: string | null; onClose: () => void }) {
   const [start] = useState<Form>(() => (service ? fill(service) : { ...blank, categorySlug: data.categories.some((c) => c.slug === category) ? category! : data.categories[0].slug }));

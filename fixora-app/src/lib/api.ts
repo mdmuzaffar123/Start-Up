@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import type { Category, Service, Package } from '@/data/catalog';
+import type { Home } from '@/data/home';
 
 /**
  * Where the FastAPI backend lives.
@@ -30,23 +31,29 @@ export type Catalog = {
   packages: Record<string, Package[]>;
   /** No longer offered: only for naming what is in older bookings and workers' skills. */
   hidden: { categories: Category[]; services: Service[] };
+  home: Home;
 };
 
 const photoUrl = (image?: string | null) => (image?.startsWith('/') ? API_URL + image : image ?? undefined);
 const split = <T,>(rows: (T & { hidden?: boolean })[]) => [rows.filter((r) => !r.hidden), rows.filter((r) => r.hidden)];
 
-/** Fetch categories + services from the backend and reshape to the app's types. */
+/** Fetch the catalog and the home page from the backend and reshape to the app's types. */
 export async function fetchCatalog(): Promise<Catalog> {
-  const [catsRes, svcsRes] = await Promise.all([
+  const [catsRes, svcsRes, homeRes] = await Promise.all([
     fetch(`${API_URL}/catalog/categories?hidden=true`),
     fetch(`${API_URL}/catalog/services?hidden=true`),
+    fetch(`${API_URL}/home`),
   ]);
-  if (!catsRes.ok || !svcsRes.ok) {
-    throw new Error(`Catalog request failed (${catsRes.status}/${svcsRes.status})`);
+  if (!catsRes.ok || !svcsRes.ok || !homeRes.ok) {
+    throw new Error(`Catalog request failed (${catsRes.status}/${svcsRes.status}/${homeRes.status})`);
   }
 
   const catsJson = await catsRes.json();
   const svcsJson = await svcsRes.json();
+  const home: Home = await homeRes.json();
+  for (const s of home.sections) {
+    if ('cards' in s) for (const c of s.cards) c.photo = photoUrl(c.photo) ?? null;
+  }
 
   const [categories, oldCategories] = split<Category>(catsJson.map((c: any) => ({ ...c, image: photoUrl(c.image) })));
 
@@ -57,5 +64,5 @@ export async function fetchCatalog(): Promise<Catalog> {
     return { ...service, image: photoUrl(s.image) };
   }));
 
-  return { categories, services, packages, hidden: { categories: oldCategories, services: oldServices } };
+  return { categories, services, packages, hidden: { categories: oldCategories, services: oldServices }, home };
 }

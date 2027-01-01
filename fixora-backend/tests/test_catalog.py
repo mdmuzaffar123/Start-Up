@@ -1,7 +1,7 @@
 """Changing services, prices, photos and categories on the admin website, and what customers then see."""
 from unittest import mock
 
-from tests.base import ApiTest
+from tests.base import AdminTest
 from tests.test_partner import WORKER
 
 from app.core.config import settings
@@ -11,31 +11,7 @@ JPEG = b"\xff\xd8\xff\xe0" + b"photo" * 40 + b"\xff\xd9"
 CLEANING = {"categorySlug": "cleaning", "name": "Window cleaning", "durationLabel": "45 min", "meta": "Up to 8 windows", "price": 399, "included": ["Glass", "Frames"]}
 
 
-class CatalogTest(ApiTest):
-    def setUp(self):
-        super().setUp()
-        self.boss = self.login()
-        self.boss_phone = self.client.get("/auth/me", headers=self.boss).json()["phone"]
-        self.undo = []
-
-    def tearDown(self):
-        """Every test shares one database, so put the catalog back."""
-        for path, body in reversed(self.undo):
-            self.admin("POST", path, body)
-
-    def admin(self, method, path, body=None, auth=None, **more):
-        with mock.patch.object(settings, "ADMIN_PHONES", self.boss_phone):
-            return self.client.request(method, f"/admin/api{path}", json=body, headers=auth or self.boss, **more)
-
-    def ok(self, method, path, body=None):
-        r = self.admin(method, path, body)
-        self.assertLess(r.status_code, 300, r.text)
-        return r.json() if r.content else None
-
-    def bad(self, path, body, status=400):
-        r = self.admin("POST", path, body)
-        self.assertEqual(r.status_code, status, r.text)
-
+class CatalogTest(AdminTest):
     def service(self, id):
         return next(s for s in self.ok("GET", "/catalog")["services"] if s["id"] == id)
 
@@ -56,9 +32,6 @@ class CatalogTest(ApiTest):
 
     def shown(self, path="/catalog/services"):
         return {s.get("id") or s["slug"]: s for s in self.client.get(path).json()}
-
-    def log(self):
-        return [r["action"] for r in self.ok("GET", "/log")["rows"]]
 
     def test_only_admins(self):
         for path in ("/catalog/services", "/catalog/services/sofa", "/catalog/services/sofa/hide", "/catalog/prices", "/catalog/order/services",

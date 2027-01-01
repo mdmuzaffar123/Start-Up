@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { toast, uploadPhoto, useChange } from '../api';
 import { AppIcon, ICON_LABELS, ICON_NAMES, TINTS } from '../appIcons';
-import { Photo, PhotoPicker, type Chosen } from '../photo';
+import { CATEGORY_PHOTO, Photo, PhotoPicker, type Chosen } from '../photo';
 import type { AdminCategory } from '../types';
 import { Badge, Confirm, Modal } from '../ui';
 
@@ -35,7 +35,7 @@ export function CategoryForm({ category, onClose }: { category?: AdminCategory; 
       <form className="editor" onSubmit={save} noValidate>
         <div className="look">
           <div className="phone-tile" aria-label="How it looks in the app">
-            {chosen ? <div className="photo"><img src={chosen.url} alt="" /></div> : <Photo of={{ ...f, builtIn: !!category?.builtIn, own: `category-${category?.slug}` }} />}
+            {chosen ? <div className="photo"><img src={chosen.url} alt="" /></div> : <Photo of={{ ...f, builtIn: !!category?.builtIn, own: CATEGORY_PHOTO[category?.slug ?? ''] }} />}
             <b>{f.label.trim() || 'Category'}</b>
           </div>
           <PhotoPicker onPick={(c) => (setProblem(''), setChosen(c))} onReset={category?.builtIn && (chosen || f.image) ? () => (setChosen(null), setF({ ...f, image: null })) : undefined} />

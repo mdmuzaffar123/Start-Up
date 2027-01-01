@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useChange, useLoad } from '../api';
 import { inr, num, plural } from '../format';
-import { Photo } from '../photo';
+import { CATEGORY_PHOTO, Photo } from '../photo';
 import type { AdminCategory, AdminService, CatalogData } from '../types';
 import { Badge, Failed, Icon, Loading, Search, Tabs, useList } from '../ui';
 import { CategoryForm } from './CategoryForm';
@@ -116,7 +116,7 @@ function Catalog({ data }: { data: CatalogData }) {
       {shown.map(({ c, rows }, at) => (
         <section key={c.slug} className={`shelf${c.hidden ? ' off' : ''}`}>
           <header>
-            <Photo of={{ ...c, own: `category-${c.slug}` }} className="thumb" />
+            <Photo of={{ ...c, own: CATEGORY_PHOTO[c.slug] }} className="thumb" />
             <div>
               <h2>{c.label} {c.hidden && <Badge tone="quiet">Hidden</Badge>}</h2>
               <p>{plural(inCategory(c).length, 'service')} · {c.workers ? `${plural(c.workers, 'worker')} can do this` : <b className="warn">No approved worker does this yet</b>}</p>

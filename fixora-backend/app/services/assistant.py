@@ -18,9 +18,9 @@ from app.models.catalog import Category, Service
 from app.models.payment import Payment
 from app.models.user import User
 from app.schemas.assistant import AnswerOut, AskIn, Button, Command
-from app.services import bookings, payments, wallet
+from app.services import bookings, coupons, payments, wallet
 from app.services.offer import on_offer
-from app.services.pricing import COUPON_MAX, COUPON_PERCENT, FIRST_BOOKING_COUPON, PLUS_PERCENT, VISIT_FEE, compute_bill
+from app.services.pricing import PLUS_PERCENT, VISIT_FEE, compute_bill
 from app.services.slots import IST, open_slots, starts_at
 from app.services.support import open_ticket
 
@@ -352,7 +352,7 @@ def _services(db: Session, user: User | None, q: str) -> AnswerOut | None:
     if len(found) == 1:
         s = found[0]
         plus = bool(user and user.is_plus)
-        bill = compute_bill(s.price, None, plus)
+        bill = compute_bill(s.price, 0, plus)
         fee = "no visit fee with Plus" if plus else f"₹{VISIT_FEE} visit fee"
         return AnswerOut(
             text=f"{s.name}: ₹{s.price:,}, and it takes {s.duration_label}. You'd pay ₹{bill.total:,} in all ({fee}, GST included). It covers: {'; '.join(s.included)}.",
@@ -406,9 +406,10 @@ def _guarantee(mine: list[Booking]) -> AnswerOut:
 def _general(db: Session, user: User | None, q: str, mine: list[Booking]) -> AnswerOut | None:
     """Things that are the same for everyone, so no login is needed."""
     if _says(q, OFFER):
-        used = any(b.status != CANCELLED for b in mine)
-        first = "You've already had your first booking, so that coupon is used up." if used else f"{FIRST_BOOKING_COUPON} takes {COUPON_PERCENT}% off your first booking, up to ₹{COUPON_MAX}. Add it in your cart."
-        return AnswerOut(text=f"{first} Fixora Plus members get {PLUS_PERCENT}% off every booking.", buttons=[BROWSE, Button(label="See Plus", href="/(tabs)/plus")])
+        labels = dict(db.execute(select(Category.slug, Category.label)).all())
+        found = [f"{c.code}: {coupons.title(c, labels)}" + (f" ({d[0].lower()}{d[1:]})" if (d := coupons.detail(c)) else "") for c in coupons.usable(db, user)[:3]]
+        offers = f"You can use {'; '.join(found)}. Add it in your cart." if found else "There is no coupon for you right now."
+        return AnswerOut(text=f"{offers} Fixora Plus members get {PLUS_PERCENT}% off every booking.", buttons=[BROWSE, Button(label="See Plus", href="/(tabs)/plus")])
     if _says(q, PLUS):
         if user and user.is_plus:
             return AnswerOut(text=f"You're a Plus member until {user.plus_until.day} {user.plus_until:%b %Y}: no visit fee and {PLUS_PERCENT}% off every booking.", buttons=[Button(label="Open Plus", href="/(tabs)/plus")])

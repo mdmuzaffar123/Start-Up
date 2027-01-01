@@ -8,15 +8,15 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.api.routes.addresses import own_address
-from app.models.booking import CANCELLED, Booking, BookingItem
+from app.models.booking import Booking, BookingItem
 from app.models.catalog import Service
 from app.models.user import User
 from app.schemas.booking import BookingIn, BookingItemIn, BookingOut, RatingIn, SlotIn
-from app.services import bookings, payments, wallet
+from app.services import bookings, coupons, payments, wallet
 from app.services.jobs import stamp
 from app.services.notify import notify
 from app.services.offer import on_offer
-from app.services.pricing import FIRST_BOOKING_COUPON, compute_bill, partner_payout
+from app.services.pricing import compute_bill, partner_payout
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -39,7 +39,8 @@ def _own_booking(code: str, user: User = Depends(get_current_user), db: Session 
     return booking
 
 
-def _priced_item(line: BookingItemIn, db: Session) -> BookingItem:
+def _priced_item(line: BookingItemIn, db: Session) -> tuple[BookingItem, str]:
+    """What to save, and the service's category."""
     service = db.scalars(select(Service).where(Service.id == line.service_id, on_offer())).first()
     if not service:
         raise _bad("A service in your cart is no longer available")
@@ -49,7 +50,7 @@ def _priced_item(line: BookingItemIn, db: Session) -> BookingItem:
         if not package:
             raise _bad(f"That package is no longer available for {service.name}")
         price = package["price"]
-    return BookingItem(service_id=service.id, name=service.name, package=line.package, price=price, qty=line.qty)
+    return BookingItem(service_id=service.id, name=service.name, package=line.package, price=price, qty=line.qty), service.category_slug
 
 
 def _by_client_ref(db: Session, user: User, ref: str) -> Booking | None:
@@ -72,16 +73,21 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
         raise _bad("Add your mobile number first, so the professional can reach you")
     bookings.check_slot(body.date, body.time)
     address = own_address(db, user, body.address_id)
-    items = [_priced_item(line, db) for line in body.items]
+    priced = [_priced_item(line, db) for line in body.items]
+    items = [item for item, _ in priced]
 
+    coupon, coupon_off = None, 0
     if body.coupon is not None:
-        if body.coupon != FIRST_BOOKING_COUPON:
-            raise _bad("That coupon isn't valid")
-        booked_before = select(Booking.id).where(Booking.user_id == user.id, Booking.status != CANCELLED)
-        if db.scalars(booked_before).first():
-            raise _bad(f"{FIRST_BOOKING_COUPON} is only for your first booking")
+        try:
+            coupon = coupons.find(db, body.coupon, user, lock=True)
+        except HTTPException:
+            # The same request arrived twice at once, and the other one has just used it.
+            if already := _by_client_ref(db, user, body.client_ref):
+                return already
+            raise
+        coupon_off = coupons.discount(db, coupon, [(slug, i.price * i.qty) for i, slug in priced])
 
-    bill = compute_bill(sum(i.price * i.qty for i in items), body.coupon, user.is_plus)
+    bill = compute_bill(sum(i.price * i.qty for i in items), coupon_off, user.is_plus)
     if bill.total != body.expected_total:
         raise _conflict(f"The price has changed to ₹{bill.total:,}. Please check your cart and confirm again.")
 
@@ -98,7 +104,8 @@ def create_booking(body: BookingIn, user: User = Depends(get_current_user), db: 
         lat=address.lat,
         lng=address.lng,
         payment_method=body.payment_method,
-        coupon=body.coupon,
+        coupon=coupon and coupon.code,
+        coupon_discount=bill.coupon_discount,
         item_total=bill.item_total,
         visit_fee=bill.visit_fee,
         discount=bill.discount,

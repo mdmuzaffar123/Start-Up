@@ -147,8 +147,8 @@ src/
 
 - **Login, profile, addresses, catalog, bookings and the partner app** use the [backend](../fixora-backend/README.md). If it can't be
   reached, the app uses bundled catalog data and an offline demo login (booking needs a real login).
-- Wallet, payments, Plus, referrals, notifications and support also use the backend. What Home promotes is in
-  `src/data/home.ts`. A service shows the photo uploaded on the [admin website](../fixora-admin/README.md),
+- Wallet, payments, Plus, referrals, notifications and support also use the backend. What Home shows and the offers in the cart
+  are changed on the admin website; `src/data/home.ts` has the first version, for when there is no connection. A service shows the photo uploaded on the [admin website](../fixora-admin/README.md),
   else `assets/photos/<service id>.jpg`, else its icon.
   Ratings of the first services in the catalog are sample numbers: replace them before launch. The profile photo stays on the phone.
 - **Pricing** is decided by the server (`app/services/pricing.py`). `computeBill()` in `src/store/cart.ts` shows

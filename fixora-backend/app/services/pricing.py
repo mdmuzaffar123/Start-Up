@@ -9,11 +9,7 @@ from dataclasses import dataclass
 GST_PERCENT = 18
 VISIT_FEE = 49
 
-FIRST_BOOKING_COUPON = "FIXORA20"
-COUPON_PERCENT = 20
-COUPON_MAX = 400
-
-# Fixora's share of each job, from the undiscounted price: Fixora pays for coupons.
+# Fixora's share of each job, from the undiscounted price: Fixora pays for coupons (services/coupons.py).
 PLATFORM_FEE_PERCENT = 18
 
 # Fixora Plus members pay no visit fee and get this off every booking.
@@ -25,7 +21,8 @@ PLUS_MAX = 400
 class Bill:
     item_total: int
     visit_fee: int
-    discount: int
+    coupon_discount: int
+    discount: int  # that and Plus together
     tax: int
     total: int
 
@@ -39,11 +36,13 @@ def partner_payout(item_total: int) -> int:
     return item_total - percent(item_total, PLATFORM_FEE_PERCENT)
 
 
-def compute_bill(item_total: int, coupon: str | None, is_plus: bool) -> Bill:
+def compute_bill(item_total: int, coupon_off: int, is_plus: bool) -> Bill:
+    """`coupon_off` comes from coupons.discount(). At least ₹1 is left to pay, which online payments need."""
     visit_fee = 0 if is_plus else VISIT_FEE
-    discount = min(COUPON_MAX, percent(item_total, COUPON_PERCENT)) if coupon == FIRST_BOOKING_COUPON else 0
-    if is_plus:
-        discount += min(PLUS_MAX, percent(item_total, PLUS_PERCENT))
+    most = item_total + visit_fee - 1
+    coupon_discount = min(coupon_off, most)
+    plus_discount = min(PLUS_MAX, percent(item_total, PLUS_PERCENT), most - coupon_discount) if is_plus else 0
+    discount = coupon_discount + plus_discount
     taxable = item_total + visit_fee - discount
     tax = percent(taxable, GST_PERCENT)
-    return Bill(item_total, visit_fee, discount, tax, taxable + tax)
+    return Bill(item_total, visit_fee, coupon_discount, discount, tax, taxable + tax)

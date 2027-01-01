@@ -29,11 +29,13 @@ from app.models.address import Address  # noqa: E402
 from app.models.admin import Visit  # noqa: E402
 from app.models.booking import Booking, BookingItem  # noqa: E402
 from app.models.catalog import Service  # noqa: E402
+from app.models.coupon import Coupon  # noqa: E402
 from app.models.message import Ticket  # noqa: E402
 from app.models.partner import Helper, Partner, PartnerBank, Settlement  # noqa: E402
 from app.models.payment import Payment, WalletEntry  # noqa: E402
 from app.models.user import User  # noqa: E402
-from app.services.pricing import FIRST_BOOKING_COUPON, compute_bill, partner_payout  # noqa: E402
+from app.services.coupons import discount  # noqa: E402
+from app.services.pricing import compute_bill, partner_payout  # noqa: E402
 from app.services.slots import IST, SLOT_TIMES, starts_at  # noqa: E402
 
 FIRST = "Asha Ravi Meena Arjun Priya Sanjay Kavita Imran Neha Vikram Pooja Farhan Sunita Rahul Anita Deepak Shreya Manoj Fatima Karan Lakshmi Amit Divya Joseph Ritu Suresh Nisha Harpreet Gauri Naveen Zoya Tarun Isha Mohan Rekha Aditya Simran Vivek Jaya Nikhil".split()
@@ -57,10 +59,41 @@ def fill(db: Session, months: int = 13, now: datetime | None = None, seed: int =
     begin = today - timedelta(days=days)
     services = list(db.scalars(select(Service).order_by(Service.id)))
     # Everyday jobs are booked more than big ones.
-    weight = {s.id: 14 if s.popular else max(1.5, 9 - s.price / 400) for s in services}
 
     def stored(moment: datetime) -> datetime:
         return moment.astimezone(timezone.utc).replace(tzinfo=None)
+
+    # --- Offers: some over, some running, one still to come
+
+    def season(month: int, day: int, length: int) -> dict:
+        first = datetime(today.year, month, day).date()
+        first = first if first <= today else first.replace(year=today.year - 1)
+        return dict(starts_on=first, ends_on=first + timedelta(days=length), created_at=datetime(first.year, first.month, first.day) - timedelta(days=5))
+
+    offers = [db.merge(c) for c in (
+        Coupon(code="SUMMERAC", percent=15, max_off=200, category_slug="ac", per_customer=1, **season(4, 15, 60)),
+        Coupon(code="DIWALI150", amount=150, min_spend=999, per_customer=1, **season(10, 10, 28)),
+        Coupon(code="FRESH100", amount=100, min_spend=799, per_customer=2, starts_on=today - timedelta(days=12), ends_on=today + timedelta(days=9), created_at=stored(now - timedelta(days=13))),
+        Coupon(code="SOCIETY25", percent=25, max_off=300, total_uses=60, listed=False, paused=True, created_at=stored(now - timedelta(days=90))),
+        Coupon(code="WEEKEND10", percent=10, max_off=150, starts_on=today + timedelta(days=8), ends_on=today + timedelta(days=22), created_at=stored(now - timedelta(days=1))),
+    )]
+    welcome = db.get(Coupon, "FIXORA20")
+    welcome.created_at = stored(now - timedelta(days=days))
+    db.flush()
+    had: set[tuple[int, str]] = set()
+
+    def pick_offer(user: User, service: Service, made: datetime, spend: int, first: bool) -> Coupon | None:
+        if first and rnd.random() < 0.55:
+            return welcome
+        on = made.astimezone(IST).date()
+        for c in offers[:4]:
+            begins = c.starts_on or stored(now - timedelta(days=90)).date()
+            if begins <= on <= (c.ends_on or today - timedelta(days=30)) and spend >= (c.min_spend or 0) and c.category_slug in (None, service.category_slug) and (user.id, c.code) not in had and rnd.random() < (0.05 if c.code == "SOCIETY25" else 0.35):
+                had.add((user.id, c.code))
+                return c
+        return None
+
+    weight = {s.id: 14 if s.popular else max(1.5, 9 - s.price / 400) for s in services}
 
     def at(day, hour: float) -> datetime:
         return datetime.combine(day, time(), IST) + timedelta(hours=hour)
@@ -144,12 +177,13 @@ def fill(db: Session, months: int = 13, now: datetime | None = None, seed: int =
                 made = now - timedelta(minutes=rnd.randint(5, 300))
             first = booked.get(user.id, 0) == 0
             qty = 2 if service.price < 400 and rnd.random() < 0.15 else 1
-            bill = compute_bill(service.price * qty, FIRST_BOOKING_COUPON if first and rnd.random() < 0.55 else None, False)
+            offer = pick_offer(user, service, made, service.price * qty, first)
+            bill = compute_bill(service.price * qty, discount(db, offer, [(service.category_slug, service.price * qty)]) if offer else 0, False)
             b = Booking(
                 code=f"DEMO-{seed}{len(taken) + sum(booked.values()):05d}"[:12], user_id=user.id, client_ref=f"demo-{seed}-{uuid.UUID(int=rnd.getrandbits(128))}", status="confirmed",
                 history={"confirmed": made.astimezone(timezone.utc).isoformat(timespec="seconds")}, date=day, time=slot, contact_name=user.name, phone=user.phone,
                 address=f"{home.line}, {home.area} {home.pincode}", area=f"{home.area} {home.pincode}", lat=home.lat, lng=home.lng,
-                payment_method=rnd.choices(["later", "online"], [6, 4])[0], payment_status="due", coupon=FIRST_BOOKING_COUPON if bill.discount else None,
+                payment_method=rnd.choices(["later", "online"], [6, 4])[0], payment_status="due", coupon=offer and offer.code, coupon_discount=bill.coupon_discount,
                 item_total=bill.item_total, visit_fee=bill.visit_fee, discount=bill.discount, tax=bill.tax, method_discount=0, total=bill.total,
                 payout=partner_payout(bill.item_total), start_otp=f"{rnd.randint(1000, 9999)}", created_at=stored(made), tip=0,
                 items=[BookingItem(service_id=service.id, name=service.name, package=None, price=service.price, qty=qty)],

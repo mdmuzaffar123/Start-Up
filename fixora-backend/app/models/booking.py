@@ -39,7 +39,8 @@ class Booking(Base):
     # due -> paid -> refunded, set only by services/payments.py, or
     # due -> collected, when the worker says the customer paid them.
     payment_status: Mapped[str] = mapped_column(String(10), default="due")
-    coupon: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    coupon: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
+    coupon_discount: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # part of `discount`
     item_total: Mapped[int] = mapped_column(Integer)
     visit_fee: Mapped[int] = mapped_column(Integer)
     discount: Mapped[int] = mapped_column(Integer)

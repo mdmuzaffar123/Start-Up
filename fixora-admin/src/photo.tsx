@@ -22,6 +22,11 @@ export async function shrink(file: File): Promise<{ blob: Blob; small: boolean }
   return { blob, small: Math.min(picture.width, picture.height) < 480 };
 }
 
+/** The app's own category photos, by name (fixora-app/src/data/photos.ts). */
+export const CATEGORY_PHOTO: Record<string, string> = {
+  cleaning: 'cleaner', salon: 'facial', ac: 'ac-service', plumbing: 'plumber', electrician: 'switch-socket', painting: 'wall-touchup', carpenter: 'carpenter', pest: 'mosquito',
+};
+
 type Pictured = { image: string | null; builtIn: boolean; icon: string; tint: string; own: string };
 
 /** What the app shows: the uploaded photo, else the one that came with the app, else an icon. */
