@@ -36,7 +36,7 @@ def _draft(db: Session, body: PaymentIn, user: User, booking: Booking | None) ->
     if body.purpose == "plus":
         if not body.plan:
             raise _bad("Please choose a plan")
-        return payments.new_payment(user, "plus", payments.PLUS_PLANS[body.plan][1], plan=body.plan)
+        return payments.new_payment(user, "plus", payments.plus_price(db, body.plan), plan=body.plan)
     if body.purpose == "topup":
         if body.method == "wallet" or not body.amount:
             raise _bad("Please enter an amount to add")

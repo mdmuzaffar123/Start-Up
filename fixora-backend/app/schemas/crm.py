@@ -36,6 +36,14 @@ class Bucket(CamelModel):
     visitors: int = 0
 
 
+class ReportBucket(Bucket):
+    bookings: int = 0
+    cancelled: int = 0  # of those bookings
+    discounts: int = 0
+    plus: int = 0
+    rewards: int = 0
+
+
 class RankRow(CamelModel):
     name: str
     jobs: int
@@ -155,8 +163,8 @@ class BookingDetail(CamelModel):
     tax: int
     total: int
     tip: int
-    payout: int
-    income: int
+    payout: int | None  # None for staff who don't see money
+    income: int | None
     rating: int | None
     review_tags: list[str]
     review: str
@@ -228,9 +236,9 @@ class WorkerRow(CamelModel):
     pincode: str
     joined: UtcTime
     jobs: int
-    earned: int
+    earned: int | None  # None for staff who don't see money
     rating: float | None
-    owed: int  # to Fixora; negative: we owe them
+    owed: int | None  # to Fixora; negative: we owe them
 
 
 class HelperRow(CamelModel):

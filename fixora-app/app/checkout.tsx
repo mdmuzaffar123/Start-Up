@@ -7,7 +7,7 @@ import { Text, Card, Row, Button, Badge } from '@/components/ui';
 import { Icon, type IconName } from '@/components/Icon';
 import { DatePicker, TimePicker } from '@/components/SlotPicker';
 import { Offers } from '@/components/Offers';
-import { useCart, computeBill, linePrice } from '@/store/cart';
+import { useBill, useCart, linePrice, type Bill } from '@/store/cart';
 import { useCoupons, useCouponsRefresh } from '@/store/coupons';
 import { ServicePhoto } from '@/components/Service';
 import { useCatalog } from '@/store/catalog';
@@ -33,7 +33,7 @@ export default function Checkout() {
   useCouponsRefresh();
   const account = useAccount((s) => s.account);
   const isPlus = useIsPlus();
-  const bill = computeBill(lines, coupon, isPlus);
+  const bill = useBill();
   const [slot, setSlot] = useState(firstOpenSlot);
   const { name, phone } = useProfile();
   const address = useDefaultAddress();
@@ -49,7 +49,7 @@ export default function Checkout() {
     { id: 'later', name: 'Pay after the service', desc: 'Inspect the work first, then pay', icon: 'shield' },
     {
       id: 'online', name: 'Pay online now', desc: account?.onlinePayments ? 'UPI, card or net banking' : 'Not available yet', icon: 'rupee',
-      offer: account?.onlinePayments ? `${inr(account.onlineCashback)} cashback to your wallet after the visit` : undefined, off: !account?.onlinePayments,
+      offer: account?.onlinePayments && account.onlineCashback ? `${inr(account.onlineCashback)} cashback to your wallet after the visit` : undefined, off: !account?.onlinePayments,
     },
     { id: 'wallet', name: 'Fixora wallet', desc: `Balance ${inr(balance)}${balance < bill.total ? ' · not enough for this booking' : ''}`, icon: 'wallet', off: balance < bill.total },
   ];
@@ -262,15 +262,16 @@ export default function Checkout() {
   );
 }
 
-function BillCard({ bill, coupon, isPlus }: { bill: ReturnType<typeof computeBill>; coupon?: string; isPlus: boolean }) {
+function BillCard({ bill, coupon, isPlus }: { bill: Bill; coupon?: string; isPlus: boolean }) {
+  const rules = useCatalog((s) => s.rules);
   return (
     <Card raised style={{ marginHorizontal: space.lg, marginBottom: 12 }}>
       <Text variant="h3" style={{ marginBottom: 12 }}>Bill details</Text>
       <BillRow k="Item total" v={inr(bill.itemTotal)} />
-      <BillRow k={isPlus ? 'Visit fee (Plus — waived)' : 'Visit & convenience fee'} v={isPlus ? '₹0' : inr(bill.visitFee)} />
+      <BillRow k={isPlus ? 'Visit fee (Plus — waived)' : 'Visit & convenience fee'} v={inr(bill.visitFee)} />
       {bill.couponDiscount > 0 && <BillRow k={`Coupon ${coupon}`} v={`− ${inr(bill.couponDiscount)}`} color={C.success} />}
-      {isPlus && <BillRow k="Fixora Plus 10% off" v={`− ${inr(bill.plusDiscount)}`} color={C.success} />}
-      <BillRow k="Taxes (GST 18%)" v={inr(bill.tax)} />
+      {isPlus && <BillRow k={`Fixora Plus ${rules.plusPercent}% off`} v={`− ${inr(bill.plusDiscount)}`} color={C.success} />}
+      {rules.gstPercent > 0 && <BillRow k={`Taxes (GST ${rules.gstPercent}%)`} v={inr(bill.tax)} />}
       <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', borderTopWidth: 1, borderColor: C.border, borderStyle: 'dashed', paddingTop: 12, marginTop: 10 }}>
         <Text variant="bodyStrong">To pay</Text>
         <Text variant="price">{inr(bill.total)}</Text>

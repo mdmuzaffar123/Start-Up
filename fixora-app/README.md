@@ -152,7 +152,8 @@ src/
   else `assets/photos/<service id>.jpg`, else its icon.
   Ratings of the first services in the catalog are sample numbers: replace them before launch. The profile photo stays on the phone.
 - **Pricing** is decided by the server (`app/services/pricing.py`). `computeBill()` in `src/store/cart.ts` shows
-  the same total, so change both together.
+  the same total, so change both together. The fees, GST and the business details on invoices are set on the admin website;
+  `src/data/rules.ts` has the first version, for when there is no connection.
 - **Maps** work in Expo Go without a key. The browser shows a drawn map instead. An Android build for the Play Store
   needs a Google Maps key.
 - A professional's position is shared only while their app is open on the dashboard or the job.

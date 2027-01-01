@@ -1,7 +1,7 @@
 import { create } from 'zustand';
+import { useIsPlus } from '@/store/account';
 import { useCatalog } from '@/store/catalog';
 import { notify } from '@/lib/dialog';
-import { GST_PERCENT, VISIT_FEE } from '@/lib/money';
 
 /** `pkg` is the chosen package's name, or null for a service without packages. */
 export type CartLine = { id: string; pkg: string | null; qty: number };
@@ -98,19 +98,27 @@ export function couponOff(coupon: Coupon, lines: CartLine[]): number {
  * Previews the bill. The server decides the real price (`app/services/pricing.py` and `coupons.py`)
  * and refuses the booking if this differs, so keep the two in step.
  */
-export function computeBill(lines: CartLine[], coupon: Coupon | null, isPlus: boolean): Bill {
+function computeBill(lines: CartLine[], coupon: Coupon | null, isPlus: boolean): Bill {
+  const { rules, serviceById } = useCatalog.getState();
   let itemTotal = 0;
   let count = 0;
   for (const line of lines) {
-    if (!useCatalog.getState().serviceById(line.id)) continue;
+    if (!serviceById(line.id)) continue;
     itemTotal += linePrice(line) * line.qty;
     count += line.qty;
   }
-  const visitFee = isPlus || itemTotal === 0 ? 0 : VISIT_FEE;
+  const visitFee = isPlus || itemTotal === 0 ? 0 : rules.visitFee;
   const most = Math.max(0, itemTotal + visitFee - 1); // at least ₹1 is left to pay
   const couponDiscount = coupon ? Math.min(couponOff(coupon, lines), most) : 0;
-  const plusDiscount = isPlus ? Math.min(400, percent(itemTotal, 10), most - couponDiscount) : 0;
+  const plusDiscount = isPlus ? Math.min(rules.plusMax, percent(itemTotal, rules.plusPercent), most - couponDiscount) : 0;
   const taxable = itemTotal + visitFee - couponDiscount - plusDiscount;
-  const tax = percent(taxable, GST_PERCENT);
+  const tax = percent(taxable, rules.gstPercent);
   return { count, itemTotal, visitFee, couponDiscount, plusDiscount, tax, total: taxable + tax };
+}
+
+/** The cart's bill. Follows the server's prices and fees when they change while the screen is open. */
+export function useBill(): Bill {
+  const { lines, coupon } = useCart();
+  useCatalog();
+  return computeBill(lines, coupon, useIsPlus());
 }

@@ -3,7 +3,8 @@
     python -m app.demo
 
 It makes a new `demo.db` each time and runs on port 8020. Your own database is never opened.
-Log in on the website with 6000000001; the code is shown on the screen.
+Log in on the website with 6000000001; the code is shown on the screen. 6000000002 answers customers and
+6000000003 does the money: they see only their own pages.
 """
 import os
 import random
@@ -11,7 +12,7 @@ import uuid
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
-ADMIN = "+916000000001"
+ADMIN, SUPPORT, ACCOUNTS = "+916000000001", "+916000000002", "+916000000003"
 PORT = 8020
 DEMO_DB = Path(__file__).resolve().parents[1] / "demo.db"
 
@@ -26,7 +27,7 @@ from sqlalchemy import select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.models.address import Address  # noqa: E402
-from app.models.admin import Visit  # noqa: E402
+from app.models.admin import AdminLog, Staff, Visit  # noqa: E402
 from app.models.booking import Booking, BookingItem  # noqa: E402
 from app.models.catalog import Service  # noqa: E402
 from app.models.coupon import Coupon  # noqa: E402
@@ -35,7 +36,7 @@ from app.models.partner import Helper, Partner, PartnerBank, Settlement  # noqa:
 from app.models.payment import Payment, WalletEntry  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.services.coupons import discount  # noqa: E402
-from app.services.pricing import compute_bill, partner_payout  # noqa: E402
+from app.services.pricing import compute_bill, partner_payout, rules  # noqa: E402
 from app.services.slots import IST, SLOT_TIMES, starts_at  # noqa: E402
 
 FIRST = "Asha Ravi Meena Arjun Priya Sanjay Kavita Imran Neha Vikram Pooja Farhan Sunita Rahul Anita Deepak Shreya Manoj Fatima Karan Lakshmi Amit Divya Joseph Ritu Suresh Nisha Harpreet Gauri Naveen Zoya Tarun Isha Mohan Rekha Aditya Simran Vivek Jaya Nikhil".split()
@@ -57,6 +58,7 @@ def fill(db: Session, months: int = 13, now: datetime | None = None, seed: int =
     today = now.astimezone(IST).date()
     days = months * 30
     begin = today - timedelta(days=days)
+    now_rules = rules(db)
     services = list(db.scalars(select(Service).order_by(Service.id)))
     # Everyday jobs are booked more than big ones.
 
@@ -178,14 +180,14 @@ def fill(db: Session, months: int = 13, now: datetime | None = None, seed: int =
             first = booked.get(user.id, 0) == 0
             qty = 2 if service.price < 400 and rnd.random() < 0.15 else 1
             offer = pick_offer(user, service, made, service.price * qty, first)
-            bill = compute_bill(service.price * qty, discount(db, offer, [(service.category_slug, service.price * qty)]) if offer else 0, False)
+            bill = compute_bill(now_rules, service.price * qty, discount(db, offer, [(service.category_slug, service.price * qty)]) if offer else 0, False)
             b = Booking(
                 code=f"DEMO-{seed}{len(taken) + sum(booked.values()):05d}"[:12], user_id=user.id, client_ref=f"demo-{seed}-{uuid.UUID(int=rnd.getrandbits(128))}", status="confirmed",
                 history={"confirmed": made.astimezone(timezone.utc).isoformat(timespec="seconds")}, date=day, time=slot, contact_name=user.name, phone=user.phone,
                 address=f"{home.line}, {home.area} {home.pincode}", area=f"{home.area} {home.pincode}", lat=home.lat, lng=home.lng,
                 payment_method=rnd.choices(["later", "online"], [6, 4])[0], payment_status="due", coupon=offer and offer.code, coupon_discount=bill.coupon_discount,
                 item_total=bill.item_total, visit_fee=bill.visit_fee, discount=bill.discount, tax=bill.tax, method_discount=0, total=bill.total,
-                payout=partner_payout(bill.item_total), start_otp=f"{rnd.randint(1000, 9999)}", created_at=stored(made), tip=0,
+                payout=partner_payout(now_rules, bill.item_total), start_otp=f"{rnd.randint(1000, 9999)}", created_at=stored(made), tip=0,
                 items=[BookingItem(service_id=service.id, name=service.name, package=None, price=service.price, qty=qty)],
             )
             booked[user.id] = booked.get(user.id, 0) + 1
@@ -255,6 +257,26 @@ def fill(db: Session, months: int = 13, now: datetime | None = None, seed: int =
     db.commit()
 
 
+def add_staff(db: Session) -> None:
+    """Two people who work for Fixora, and what they did. The website can be tried with their numbers too."""
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    sunita, farhan = User(phone=SUPPORT, name="Sunita"), User(phone=ACCOUNTS, name="Farhan")
+    db.add_all([
+        sunita, farhan,
+        Staff(phone=SUPPORT, name="Sunita Rao", areas=["bookings", "customers", "support"], created_at=now - timedelta(days=70)),
+        Staff(phone=ACCOUNTS, name="Farhan Ali", areas=["money", "workers"], created_at=now - timedelta(days=40)),
+        Staff(phone="+916000000004", name="Karan Mehta", areas=["app"], off=True, created_at=now - timedelta(days=120)),
+    ])
+    db.flush()
+    recent = db.scalars(select(Booking).where(Booking.status == "assigned").order_by(Booking.id.desc()).limit(4)).all()
+    paid = db.execute(select(Settlement, Partner.name).join(Partner, Partner.user_id == Settlement.partner_id).where(Settlement.amount < 0).order_by(Settlement.id.desc()).limit(5)).all()
+    changes = [(sunita, f"Gave {b.code} to {b.pro_name}", f"/bookings/{b.code}", 3 + 5 * i) for i, b in enumerate(recent)]
+    changes += [(farhan, f"Paid ₹{-s.amount:,} to {name} ({s.note})", f"/workers/{s.partner_id}", 4 + 7 * i) for i, (s, name) in enumerate(paid)]
+    for who, action, link, hours in sorted(changes, key=lambda c: -c[3]):
+        db.add(AdminLog(admin_id=who.id, action=action, link=link, created_at=now - timedelta(hours=hours)))
+    db.commit()
+
+
 def main() -> None:
     import uvicorn
 
@@ -268,6 +290,7 @@ def main() -> None:
     with SessionLocal() as db:
         db.add(User(phone=ADMIN, name="Demo Admin"))
         fill(db)
+        add_staff(db)
     print(f"Ready. In fixora-admin run: npm run demo   (log in with {ADMIN[3:]})")
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
 

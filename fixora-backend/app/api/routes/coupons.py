@@ -4,8 +4,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.access import allow, sees_money
 from app.api.deps import get_db, get_user_or_none
-from app.api.routes.admin import require_admin
 from app.models.booking import Booking
 from app.models.catalog import Category
 from app.models.coupon import Coupon
@@ -15,7 +15,7 @@ from app.services import coupons
 from app.services.audit import record
 
 router = APIRouter(prefix="/coupons", tags=["coupons"])
-admin_router = APIRouter(prefix="/admin/api/offers", tags=["admin"], dependencies=[Depends(require_admin)])
+admin_router = APIRouter(prefix="/admin/api/offers", tags=["admin"], dependencies=[Depends(allow("app"))])
 
 TERMS = ("code", "percent", "max_off", "amount", "min_spend", "category_slug")
 
@@ -45,7 +45,7 @@ def check(code: str, user: User | None = Depends(get_user_or_none), db: Session 
 
 
 @admin_router.get("", response_model=list[AdminCoupon])
-def everything(db: Session = Depends(get_db)):
+def everything(money: bool = Depends(sees_money), db: Session = Depends(get_db)):
     labels, used = _labels(db), coupons.uses(db)
     done = {
         code: dict(jobs=jobs, given=given, sales=sales, income=income)
@@ -57,7 +57,7 @@ def everything(db: Session = Depends(get_db)):
     more = ("first_booking", "per_customer", "total_uses", "starts_on", "ends_on", "listed")
     return [
         _out(c, labels) | {f: getattr(c, f) for f in more}
-        | {"state": coupons.state(c, used.get(c.code, 0)), "uses": used.get(c.code, 0)} | done.get(c.code, {})
+        | {"state": coupons.state(c, used.get(c.code, 0)), "uses": used.get(c.code, 0)} | done.get(c.code, {}) | ({} if money else dict.fromkeys(("given", "sales", "income")))
         for c in db.scalars(select(Coupon).order_by(Coupon.created_at.desc(), Coupon.code))
     ]
 
@@ -74,7 +74,7 @@ def _check_category(db: Session, slug: str | None) -> None:
 
 
 @admin_router.post("", status_code=status.HTTP_201_CREATED)
-def add(body: NewCouponIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict[str, str]:
+def add(body: NewCouponIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)) -> dict[str, str]:
     _check_category(db, body.category_slug)
     taken = HTTPException(status.HTTP_409_CONFLICT, f"There is already an offer with the code {body.code}")
     # A code from an old booking would start with that booking's uses.
@@ -92,7 +92,7 @@ def add(body: NewCouponIn, admin: User = Depends(require_admin), db: Session = D
 
 
 @admin_router.post("/{code}", status_code=status.HTTP_204_NO_CONTENT)
-def edit(code: str, body: CouponIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def edit(code: str, body: CouponIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     """Bookings already made keep their discount."""
     coupon = _find(db, code)
     if body.category_slug != coupon.category_slug:
@@ -111,7 +111,7 @@ def edit(code: str, body: CouponIn, admin: User = Depends(require_admin), db: Se
 
 
 @admin_router.post("/{code}/{action}", status_code=status.HTTP_204_NO_CONTENT)
-def pause(code: str, action: str, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def pause(code: str, action: str, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     if action not in ("pause", "resume"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     coupon = _find(db, code)

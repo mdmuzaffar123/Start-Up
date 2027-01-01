@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { useChange, useLoad } from '../api';
 import { inr, moment, phone } from '../format';
 import type { Support, Ticket } from '../types';
-import { Badge, Call, Failed, Loading } from '../ui';
+import { Badge, Call, Failed, Loading, To } from '../ui';
 
 export function SupportPage() {
-  const { data, error, retry } = useLoad<Support>('');
+  const { data, error, retry } = useLoad<Support>('/support');
   const { run, busy } = useChange();
   const open = data?.tickets.filter((t) => t.status === 'open') ?? [];
   const answered = data?.tickets.filter((t) => t.status !== 'open') ?? [];
@@ -26,7 +25,7 @@ export function SupportPage() {
               <header className="card-head"><div><h2>Helpers to check</h2><p>People workers want to bring to jobs. Check who they are before approving.</p></div></header>
               <ul className="lines">{data.helpers.map((h) => (
                 <li key={h.id}>
-                  <span>{h.name}<small><Call to={h.phone}>{phone(h.phone)}</Call> · works with <Link to={`/workers/${h.partnerId}`}>{h.worksWith}</Link></small></span>
+                  <span>{h.name}<small><Call to={h.phone}>{phone(h.phone)}</Call> · works with <To area="workers" to={`/workers/${h.partnerId}`}>{h.worksWith}</To></small></span>
                   <span className="actions"><button className="btn" disabled={busy} onClick={() => run(`/helpers/${h.id}/approve`, {}, `${h.name} approved`)}>Approve</button><button className="btn danger" disabled={busy} onClick={() => run(`/helpers/${h.id}/reject`, {}, `${h.name} rejected`)}>Reject</button></span>
                 </li>
               ))}</ul>
@@ -50,8 +49,8 @@ export function SupportPage() {
 
 const From = ({ t }: { t: Support['tickets'][number] }) => (
   <p className="from">
-    <Link to={`/${t.fromWorker ? 'workers' : 'customers'}/${t.userId}`}>{t.name || 'No name'}</Link> {t.fromWorker && <Badge tone="info">Worker</Badge>}
-    <small><Call to={t.phone}>{phone(t.phone)}</Call>{t.bookingCode && <> · about <Link to={`/bookings/${t.bookingCode}`}>{t.bookingCode}</Link></>}</small>
+    <To area={t.fromWorker ? 'workers' : 'customers'} to={`/${t.fromWorker ? 'workers' : 'customers'}/${t.userId}`}>{t.name || 'No name'}</To> {t.fromWorker && <Badge tone="info">Worker</Badge>}
+    <small><Call to={t.phone}>{phone(t.phone)}</Call>{t.bookingCode && <> · about <To area="bookings" to={`/bookings/${t.bookingCode}`}>{t.bookingCode}</To></>}</small>
   </p>
 );
 
@@ -65,7 +64,7 @@ const TicketText = ({ t }: { t: Ticket }) => (
 
 /** Shown inside a booking or a customer. Answering happens on the Support page. */
 export const Tickets = ({ rows }: { rows: Ticket[] }) => (
-  <ul className="tickets">{rows.map((t) => <li key={t.id}><TicketText t={t} />{t.status === 'open' && <Link to="/support">Answer it on the Support page</Link>}</li>)}</ul>
+  <ul className="tickets">{rows.map((t) => <li key={t.id}><TicketText t={t} />{t.status === 'open' && <To area="support" to="/support">Answer it on the Support page</To>}</li>)}</ul>
 );
 
 function Reply({ id, name }: { id: number; name: string }) {

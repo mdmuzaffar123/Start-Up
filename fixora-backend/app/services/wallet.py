@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 from app.models.payment import WalletEntry
 from app.models.user import User
 from app.services.notify import notify
+from app.services.pricing import rules
 
-REFERRAL_REWARD = 150
-ONLINE_CASHBACK = 25
+REFERRAL = "Referral reward"
 MAX_BALANCE = 10_000
 
 
@@ -45,6 +45,7 @@ def reward_referral(db: Session, customer_id: int) -> None:
     if first.rowcount != 1:
         return
     friend_id = db.scalar(select(User.referred_by).where(User.id == customer_id))
+    reward = rules(db).referral_reward
     for user_id in (customer_id, friend_id):
-        credit(db, user_id, REFERRAL_REWARD, "Referral reward")
-        notify(db, user_id, f"₹{REFERRAL_REWARD} referral reward", "It's in your Fixora wallet.", "/wallet")
+        credit(db, user_id, reward, REFERRAL)
+        notify(db, user_id, f"₹{reward} referral reward", "It's in your Fixora wallet.", "/wallet")

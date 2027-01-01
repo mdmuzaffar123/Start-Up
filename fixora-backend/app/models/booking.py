@@ -44,6 +44,7 @@ class Booking(Base):
     item_total: Mapped[int] = mapped_column(Integer)
     visit_fee: Mapped[int] = mapped_column(Integer)
     discount: Mapped[int] = mapped_column(Integer)
+    gst_percent: Mapped[int] = mapped_column(Integer, default=18, server_default=text("18"))  # as it was when they booked
     tax: Mapped[int] = mapped_column(Integer)
     method_discount: Mapped[int] = mapped_column(Integer)
     total: Mapped[int] = mapped_column(Integer)

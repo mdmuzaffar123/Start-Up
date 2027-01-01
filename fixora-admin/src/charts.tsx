@@ -20,7 +20,7 @@ export function ChartCard({ title, note, table, children, className = '' }: { ti
   );
 }
 
-export const bucketName = (key: string, by: By) => (by === 'hour' ? `${clock(key)} – ${clock(String((+key + 1) % 24))}` : by === 'day' ? date(key) : month(`${key}-01`));
+export const bucketName = (key: string, by: By) => (by === 'hour' ? `${clock(key)} – ${clock(String((+key + 1) % 24))}` : by === 'day' ? date(key) : by === 'week' ? `Week of ${date(key)}` : month(`${key}-01`));
 
 const TOP = 12, BOTTOM = 26, LEFT = 50;
 
@@ -59,7 +59,7 @@ function Plot({ buckets, by, max, money, height, label, tip, onPick, children }:
   const x = (i: number) => LEFT + band * (i + 0.5);
   const every = Math.max(1, Math.ceil(56 / band));
   const name = (b: Bucket, i: number) =>
-    by === 'hour' ? clock(b.key) : by === 'day' ? dateShort(b.key) : monthShort(`${b.key}-01`) + (i === 0 || b.key.endsWith('-01') ? ` ’${b.key.slice(2, 4)}` : '');
+    by === 'hour' ? clock(b.key) : by === 'day' || by === 'week' ? dateShort(b.key) : monthShort(`${b.key}-01`) + (i === 0 || b.key.endsWith('-01') ? ` ’${b.key.slice(2, 4)}` : '');
   const at = (clientX: number) => {
     const i = Math.floor((clientX - box.current!.getBoundingClientRect().left - LEFT) / band);
     return i >= 0 && i < buckets.length ? i : null;

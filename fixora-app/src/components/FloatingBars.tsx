@@ -7,8 +7,7 @@ import { Text } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { tabBarAway, TAB_BAR_HEIGHT } from '@/lib/tabBar';
 import { inr } from '@/lib/money';
-import { computeBill, useCart } from '@/store/cart';
-import { useIsPlus } from '@/store/account';
+import { useBill } from '@/store/cart';
 import { activeBooking, bookingTitle, useBooking } from '@/store/booking';
 import type { Booking } from '@/lib/bookings';
 import { formatSlot } from '@/lib/slots';
@@ -86,8 +85,7 @@ export function FloatingBars() {
 }
 
 function CartBar() {
-  const { lines, coupon } = useCart();
-  const bill = computeBill(lines, coupon, useIsPlus());
+  const bill = useBill();
   if (!bill.count) return null;
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push('/checkout')} style={{ backgroundColor: C.dark, borderRadius: radius.card, paddingLeft: 16, paddingRight: 8, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', elevation: 10 }}>

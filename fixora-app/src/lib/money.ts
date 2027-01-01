@@ -9,9 +9,3 @@ export function inrShort(amount: number): string {
   if (amount < 1000) return '₹' + amount;
   return '₹' + (amount / 1000).toFixed(1) + 'k';
 }
-
-/** GST applied to the taxable value of a booking. */
-export const GST_PERCENT = 18;
-
-/** Convenience / visit fee, waived for Fixora Plus members. */
-export const VISIT_FEE = 49;

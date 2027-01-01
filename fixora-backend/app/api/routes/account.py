@@ -14,9 +14,10 @@ from app.models.message import Notification, Ticket
 from app.models.payment import WalletEntry
 from app.models.user import User
 from app.schemas.payment import (
-    AccountOut, DeleteIn, GiftCardOut, NotificationOut, PlanOut, RedeemIn, RedeemOut, ReferralIn, ReferralOut, SettingsIn, TicketIn, TicketOut,
+    AccountOut, DeleteIn, GiftCardOut, NotificationOut, RedeemIn, RedeemOut, ReferralIn, ReferralOut, SettingsIn, TicketIn, TicketOut,
 )
 from app.services import closing, gifts, payments, wallet
+from app.services.pricing import rules
 from app.services.support import open_ticket
 
 router = APIRouter(tags=["account"])
@@ -46,7 +47,7 @@ def _has_finished_booking(db: Session, user: User) -> bool:
 def _account(db: Session, user: User) -> AccountOut:
     code = _referral_code(db, user)
     friends = select(func.count()).select_from(User).where(User.referred_by == user.id)
-    rewarded = db.scalar(friends.where(User.referral_rewarded)) + (1 if user.referral_rewarded else 0)
+    now = rules(db)
     entries = select(WalletEntry).where(WalletEntry.user_id == user.id).order_by(WalletEntry.id.desc()).limit(50)
     rating, ratings = db.execute(
         select(func.avg(Booking.customer_rating), func.count(Booking.customer_rating)).where(Booking.user_id == user.id)
@@ -55,18 +56,18 @@ def _account(db: Session, user: User) -> AccountOut:
         wallet=user.wallet,
         entries=db.scalars(entries).all(),
         plus_until=user.plus_until if user.is_plus else None,
-        plus_plans=[PlanOut(id=k, days=days, price=price) for k, (days, price) in payments.PLUS_PLANS.items()],
+        plus_plans=payments.plus_plans(now),
         referral=ReferralOut(
             code=code,
-            reward=wallet.REFERRAL_REWARD,
+            reward=now.referral_reward,
             joined=db.scalar(friends),
-            earned=rewarded * wallet.REFERRAL_REWARD,
+            earned=db.scalar(select(func.coalesce(func.sum(WalletEntry.amount), 0)).where(WalletEntry.user_id == user.id, WalletEntry.label == wallet.REFERRAL)),
             can_enter_code=user.referred_by is None and not _has_finished_booking(db, user),
         ),
         unread=db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == user.id, Notification.read.is_(False))),
         online_payments=payments.provider() is not None,
         test_payments=payments.is_test_mode(),
-        online_cashback=wallet.ONLINE_CASHBACK,
+        online_cashback=now.online_cashback,
         gift_cards=payments.is_test_mode() or settings.GIFT_CARDS,
         offers_off=user.offers_off,
         customer_rating=round(float(rating), 1) if ratings else None,

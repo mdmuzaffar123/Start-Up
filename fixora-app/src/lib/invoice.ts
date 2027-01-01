@@ -12,24 +12,31 @@ export type InvoiceData = {
   visitFee: number;
   discount: number;
   tax: number;
+  gstPercent: number;
+  /** Who sells it. Address and GST number are empty until the owner fills them in. */
+  company: { name: string; address: string; gstin: string };
   total: number;
   paymentMode: string;
 };
 
+const safe = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const rupee = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
 
 function html(d: InvoiceData): string {
   const rows = d.lines
     .map(
       (l) => `<tr>
-        <td>${l.name}</td>
+        <td>${safe(l.name)}</td>
         <td class="num">${l.qty}</td>
         <td class="num">${rupee(l.amount)}</td>
       </tr>`
     )
     .join('');
 
-  const discountRow = d.discount > 0 ? `<tr><td colspan="2">Discount</td><td class="num green">− ${rupee(d.discount)}</td></tr>` : '';
+  const discountRow = d.discount > 0 ? `<div><span>Discount</span><span class="green">− ${rupee(d.discount)}</span></div>` : '';
+
+  const { name, address, gstin } = d.company;
+  const seller = [name !== 'Fixora' && name, address, gstin && `GSTIN ${gstin}`].filter((s) => !!s).map((s) => safe(String(s))).join('<br>');
 
   return `<!doctype html><html><head><meta charset="utf-8">
   <style>
@@ -54,16 +61,16 @@ function html(d: InvoiceData): string {
     <div class="head">
       <div>
         <div class="brand"><div class="logo">F</div><h1>Fixora</h1></div>
-        <div class="muted" style="margin-top:8px">Fixora Home Services Pvt. Ltd.<br>GSTIN 09ABCDE1234F1Z5 · Noida, UP</div>
+        <div class="muted" style="margin-top:8px">${seller}</div>
       </div>
       <div style="text-align:right">
-        <div style="font-weight:700;font-size:15px">Tax Invoice</div>
+        <div style="font-weight:700;font-size:15px">${d.company.gstin ? 'Tax invoice' : 'Invoice'}</div>
         <div class="muted" style="margin-top:6px">${d.bookingId}<br>${d.date}</div>
       </div>
     </div>
 
     <div class="box" style="margin-top:24px">
-      <strong>Billed to</strong><br>${d.customerName}<br>${d.address}
+      <strong>Billed to</strong><br>${safe(d.customerName)}<br>${safe(d.address)}
     </div>
 
     <table>
@@ -75,7 +82,7 @@ function html(d: InvoiceData): string {
       <div><span>Item total</span><span>${rupee(d.itemTotal)}</span></div>
       <div><span>Visit & convenience fee</span><span>${rupee(d.visitFee)}</span></div>
       ${discountRow}
-      <div><span>GST (18%)</span><span>${rupee(d.tax)}</span></div>
+      ${d.tax > 0 ? `<div><span>GST (${d.gstPercent}%)</span><span>${rupee(d.tax)}</span></div>` : ''}
       <div class="grand"><span>Total</span><span>${rupee(d.total)}</span></div>
       <div class="muted" style="justify-content:flex-start">Payment: ${d.paymentMode}</div>
     </div>

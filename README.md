@@ -6,7 +6,7 @@ An India-first home-services marketplace: book cleaning, plumbing, AC repair, sa
 | --- | --- | --- |
 | [`fixora-app/`](fixora-app/) | Customer + partner mobile app (Expo, React Native, TypeScript) | [App README](fixora-app/README.md) |
 | [`fixora-backend/`](fixora-backend/) | API: login, catalog, bookings, payments, wallet, tracking, the assistant, the partner app and sample data (Python, FastAPI, SQLAlchemy) | [Backend README](fixora-backend/README.md) |
-| [`fixora-admin/`](fixora-admin/) | Admin website: income, bookings, customers, workers, services, prices, offers and support (React, TypeScript) | [Admin README](fixora-admin/README.md) |
+| [`fixora-admin/`](fixora-admin/) | Admin website: income, reports, bookings, customers, workers, services, prices, offers, support, staff and fees (React, TypeScript) | [Admin README](fixora-admin/README.md) |
 
 ## Run both locally
 

@@ -1,7 +1,7 @@
-"""What the admin website needs to know: who opened the app, and what admins changed."""
+"""What the admin website needs to know: who may use it, who opened the app, and what admins changed."""
 from datetime import date as date_, datetime, timezone
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -27,4 +27,17 @@ class AdminLog(Base):
     admin_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     action: Mapped[str] = mapped_column(String(300))
     link: Mapped[str] = mapped_column(String(60), default="")  # page of the admin website it's about
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class Staff(Base):
+    """Someone the owner lets into the admin website. Owners themselves are in ADMIN_PHONES."""
+
+    __tablename__ = "staff"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    phone: Mapped[str] = mapped_column(String(20), unique=True)  # they log in with it, like in the app
+    name: Mapped[str] = mapped_column(String(80))
+    areas: Mapped[list] = mapped_column(JSON)  # what they may open: AREAS in app/api/access.py
+    off: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))

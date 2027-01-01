@@ -12,6 +12,7 @@ import { formatMoment } from '@/lib/slots';
 import { inr } from '@/lib/money';
 import { notify } from '@/lib/dialog';
 import { useAccount } from '@/store/account';
+import { useCatalog } from '@/store/catalog';
 import { pay } from '@/store/payment';
 
 const WORDS = ['', 'Poor', 'Below par', 'Okay', 'Good', 'Excellent'];
@@ -19,6 +20,7 @@ const TAGS = ['On time', 'Thorough', 'Polite', 'Clean worker', 'Explained the wo
 const TIPS = [0, 30, 50, 100];
 
 function invoiceFor(b: Booking) {
+  const { rules } = useCatalog.getState();
   return {
     bookingId: b.code,
     date: formatMoment(b.history.completed!),
@@ -29,6 +31,8 @@ function invoiceFor(b: Booking) {
     visitFee: b.visitFee,
     discount: b.discount + b.methodDiscount,
     tax: b.tax,
+    gstPercent: b.gstPercent,
+    company: { name: rules.companyName, address: rules.companyAddress, gstin: rules.companyGstin },
     total: b.total,
     paymentMode: paymentLine(b),
   };
@@ -183,7 +187,7 @@ function RateBooking({ booking }: { booking: Booking }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong">Download your invoice</Text>
-            <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>GST tax invoice (PDF) — keep it for your records.</Text>
+            <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>A PDF to keep for your records.</Text>
           </View>
         </Row>
         <Button

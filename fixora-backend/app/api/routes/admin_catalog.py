@@ -11,8 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.access import allow, my_areas
 from app.api.deps import get_db
-from app.api.routes.admin import require_admin
 from app.db.seed import CATEGORIES, SERVICES
 from app.models.booking import Booking, BookingItem
 from app.models.catalog import Category, Service
@@ -21,9 +21,9 @@ from app.models.photo import Photo
 from app.models.user import User
 from app.schemas.admin_catalog import AdminCategory, AdminService, CatalogOut, CategoryIn, OrderIn, PricesIn, Rules, ServiceIn
 from app.services.audit import record
-from app.services.pricing import GST_PERCENT, PLATFORM_FEE_PERCENT, VISIT_FEE
+from app.services.pricing import rules
 
-router = APIRouter(prefix="/admin/api/catalog", tags=["admin"], dependencies=[Depends(require_admin)])
+router = APIRouter(prefix="/admin/api/catalog", tags=["admin"])
 
 SEEDED = {s["id"] for s in SERVICES}, {c[0] for c in CATEGORIES}
 
@@ -49,7 +49,7 @@ def _check_photo(db: Session, path: str | None) -> None:
         raise _bad("That photo didn't arrive. Please choose it again.")
 
 
-@router.get("", response_model=CatalogOut)
+@router.get("", response_model=CatalogOut, dependencies=[Depends(my_areas)])  # names of services are on most pages
 def everything(db: Session = Depends(get_db)):
     jobs = dict(db.execute(
         select(BookingItem.service_id, func.count(func.distinct(BookingItem.booking_id)))
@@ -66,7 +66,7 @@ def everything(db: Session = Depends(get_db)):
             AdminService.model_validate(s).model_copy(update={"jobs": jobs.get(s.id, 0), "built_in": s.id in services})
             for s in db.scalars(select(Service).order_by(Service.sort, Service.id))
         ],
-        rules=Rules(visit_fee=VISIT_FEE, gst_percent=GST_PERCENT, platform_fee_percent=PLATFORM_FEE_PERCENT),
+        rules=Rules.model_validate(rules(db)),
     )
 
 
@@ -74,7 +74,7 @@ def everything(db: Session = Depends(get_db)):
 
 
 @router.post("/prices", status_code=status.HTTP_204_NO_CONTENT)
-def set_prices(body: PricesIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def set_prices(body: PricesIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     for id, price in body.prices.items():
         service = _find(db, Service, id)
         if service.packages:
@@ -89,7 +89,7 @@ def set_prices(body: PricesIn, admin: User = Depends(require_admin), db: Session
 
 
 @router.post("/order/{kind}", status_code=status.HTTP_204_NO_CONTENT)
-def set_order(kind: str, body: OrderIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def set_order(kind: str, body: OrderIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     """These, in this order. They share out the places they already had, so everything else stays put."""
     if kind not in ("services", "categories"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
@@ -136,7 +136,7 @@ def _save(db: Session, service: Service, body: ServiceIn) -> list[str]:
 
 
 @router.post("/services", status_code=status.HTTP_201_CREATED)
-def add_service(body: ServiceIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict[str, str]:
+def add_service(body: ServiceIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)) -> dict[str, str]:
     place = (db.scalar(select(func.max(Service.sort))) or 0) + 1
     service = Service(id=_new_id(body.name), rating=0, reviews="", sort=place, hidden=False)
     _save(db, service, body)
@@ -147,7 +147,7 @@ def add_service(body: ServiceIn, admin: User = Depends(require_admin), db: Sessi
 
 
 @router.post("/services/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def edit_service(id: str, body: ServiceIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def edit_service(id: str, body: ServiceIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     service = _find(db, Service, id)
     if changed := _save(db, service, body):
         record(db, admin, f"Changed {service.name}: {', '.join(changed)}", f"/services/{id}")
@@ -155,7 +155,7 @@ def edit_service(id: str, body: ServiceIn, admin: User = Depends(require_admin),
 
 
 @router.post("/services/{id}/{action}", status_code=status.HTTP_204_NO_CONTENT)
-def show_service(id: str, action: str, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def show_service(id: str, action: str, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     _set_hidden(db, admin, _find(db, Service, id), action, f"/services/{id}")
 
 
@@ -163,7 +163,7 @@ def show_service(id: str, action: str, admin: User = Depends(require_admin), db:
 
 
 @router.post("/categories", status_code=status.HTTP_201_CREATED)
-def add_category(body: CategoryIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict[str, str]:
+def add_category(body: CategoryIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)) -> dict[str, str]:
     _check_photo(db, body.image)
     _check_label(db, body.label)
     place = (db.scalar(select(func.max(Category.sort))) or 0) + 1
@@ -175,7 +175,7 @@ def add_category(body: CategoryIn, admin: User = Depends(require_admin), db: Ses
 
 
 @router.post("/categories/{slug}", status_code=status.HTTP_204_NO_CONTENT)
-def edit_category(slug: str, body: CategoryIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def edit_category(slug: str, body: CategoryIn, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     category = _find(db, Category, slug)
     if body.image != category.image:
         _check_photo(db, body.image)
@@ -189,7 +189,7 @@ def edit_category(slug: str, body: CategoryIn, admin: User = Depends(require_adm
 
 
 @router.post("/categories/{slug}/{action}", status_code=status.HTTP_204_NO_CONTENT)
-def show_category(slug: str, action: str, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def show_category(slug: str, action: str, admin: User = Depends(allow("app")), db: Session = Depends(get_db)):
     """Hiding a category hides everything in it."""
     category = _find(db, Category, slug)
     others = select(func.count()).select_from(Category).where(Category.hidden.is_(False), Category.slug != slug)
