@@ -7,6 +7,7 @@ import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Text, Row, Avatar, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { InvoiceButton } from '@/components/InvoiceButton';
 import { Scooter } from '@/components/Scooter';
 import { LiveMap, hasLiveMap } from '@/components/LiveMap';
 import { activeBooking, bookingTitle, paymentLine, useBooking } from '@/store/booking';
@@ -218,14 +219,11 @@ function TrackBooking({ booking }: { booking: Booking }) {
 
           {booking.status !== 'cancelled' && <PaymentCard booking={booking} />}
 
-          {booking.status === 'completed' && (
-            <Button
-              title={booking.rating ? 'View invoice' : 'Rate this visit'}
-              full
-              style={{ marginTop: 14 }}
-              onPress={() => router.push({ pathname: '/rate', params: { code: booking.code } })}
-            />
-          )}
+          {booking.status === 'completed' && (booking.rating ? (
+            <InvoiceButton booking={booking} title="Download invoice (PDF)" full style={{ marginTop: 14 }} />
+          ) : (
+            <Button title="Rate this visit" full style={{ marginTop: 14 }} onPress={() => router.push({ pathname: '/rate', params: { code: booking.code } })} />
+          ))}
 
         </ScrollView>
       </View>
