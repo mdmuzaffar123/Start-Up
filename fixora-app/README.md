@@ -128,7 +128,8 @@ src/
   store/                   zustand stores: cart, profile, booking, account, payment, messages, partner, …
   lib/location.ts          GPS position, and turning it into an address
   lib/money.ts             ₹ formatting, GST & visit-fee constants
-  lib/invoice.ts           PDF invoice (expo-print + expo-sharing)
+  lib/invoice.ts           The invoice page
+  lib/savePdf.ts           Saves or shares a page as a PDF (also for "Download my data")
 ```
 
 ---
@@ -138,7 +139,7 @@ src/
 - **Expo SDK 58** · React Native · TypeScript · **expo-router** (file-based routing)
 - **zustand** for state · **react-native-svg** for all icons/illustrations/animations
 - `@expo-google-fonts` — **Space Grotesk** (headings/prices) + **Inter** (body)
-- `expo-print` + `expo-sharing` (PDF invoice) · `expo-image-picker` (profile photo)
+- `expo-print` + `expo-file-system` + `expo-sharing` (PDF invoice) · `expo-image-picker` (profile photo)
 - `react-native-maps` + `expo-location` (tracking) · `react-native-webview` (payment sheet)
 
 ---

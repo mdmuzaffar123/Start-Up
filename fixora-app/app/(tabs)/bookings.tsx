@@ -5,6 +5,7 @@ import { color as C, radius, space } from '@/theme/tokens';
 import { Screen } from '@/components/Screen';
 import { Text, Card, Row, Avatar, Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { InvoiceButton } from '@/components/InvoiceButton';
 import { isLoggedIn, useAuth } from '@/store/auth';
 import { bookingTitle, groupBookings, isChangeable, useBooking } from '@/store/booking';
 import type { Booking, BookingStatus } from '@/lib/bookings';
@@ -107,9 +108,11 @@ function BookingCard({ b }: { b: Booking }) {
         {isChangeable(b) && (
           <Button title="Reschedule" kind="secondary" style={btn} onPress={() => router.push({ pathname: '/reschedule', params: { code: b.code } })} />
         )}
-        {b.status === 'completed' && (
-          <Button title={b.rating ? 'Invoice' : 'Rate & invoice'} kind="secondary" style={btn} onPress={() => router.push({ pathname: '/rate', params: { code: b.code } })} />
-        )}
+        {b.status === 'completed' && (b.rating ? (
+          <InvoiceButton booking={b} title="Invoice" style={btn} />
+        ) : (
+          <Button title="Rate & invoice" kind="secondary" style={btn} onPress={() => router.push({ pathname: '/rate', params: { code: b.code } })} />
+        ))}
         {b.status === 'completed' || b.status === 'cancelled' ? (
           <Button title="Book again" style={btn} onPress={() => router.push(`/service/${b.items[0].serviceId}`)} />
         ) : (

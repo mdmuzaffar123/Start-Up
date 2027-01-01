@@ -1,42 +1,22 @@
 import React, { useState } from 'react';
-import { View, Pressable, TextInput, ActivityIndicator, Alert } from 'react-native';
+import { View, Pressable, TextInput } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { color as C, radius, space } from '@/theme/tokens';
 import { Screen, Header } from '@/components/Screen';
 import { Text, Card, Row, Button, Avatar } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { downloadInvoice } from '@/lib/invoice';
+import { InvoiceButton } from '@/components/InvoiceButton';
 import { bookingTitle, groupBookings, paymentLine, useBooking } from '@/store/booking';
 import type { Booking } from '@/lib/bookings';
 import { formatMoment } from '@/lib/slots';
 import { inr } from '@/lib/money';
 import { notify } from '@/lib/dialog';
 import { useAccount } from '@/store/account';
-import { useCatalog } from '@/store/catalog';
 import { pay } from '@/store/payment';
 
 const WORDS = ['', 'Poor', 'Below par', 'Okay', 'Good', 'Excellent'];
 const TAGS = ['On time', 'Thorough', 'Polite', 'Clean worker', 'Explained the work', 'Carried own tools'];
 const TIPS = [0, 30, 50, 100];
-
-function invoiceFor(b: Booking) {
-  const { rules } = useCatalog.getState();
-  return {
-    bookingId: b.code,
-    date: formatMoment(b.history.completed!),
-    customerName: b.contactName,
-    address: b.address,
-    lines: b.items.map((i) => ({ name: i.package ? `${i.name} (${i.package})` : i.name, qty: i.qty, amount: i.price * i.qty })),
-    itemTotal: b.itemTotal,
-    visitFee: b.visitFee,
-    discount: b.discount + b.methodDiscount,
-    tax: b.tax,
-    gstPercent: b.gstPercent,
-    company: { name: rules.companyName, address: rules.companyAddress, gstin: rules.companyGstin },
-    total: b.total,
-    paymentMode: paymentLine(b),
-  };
-}
 
 export default function Rate() {
   const { code } = useLocalSearchParams<{ code?: string }>();
@@ -57,25 +37,8 @@ function RateBooking({ booking }: { booking: Booking }) {
   // Tips come from the wallet if it has enough, otherwise from an online payment.
   const tipFrom = (account?.wallet ?? 0) >= tip ? 'wallet' : 'online';
   const canTip = !booking.tip && !!booking.proName && (!!account?.onlinePayments || (account?.wallet ?? 0) >= TIPS[1]);
-  const [busy, setBusy] = useState(false);
 
   const toggleTag = (i: number) => setTags((t) => (t.includes(i) ? t.filter((x) => x !== i) : [...t, i]));
-
-  const getInvoice = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await downloadInvoice(invoiceFor(booking));
-    } catch (e) {
-      Alert.alert(
-        "Couldn't create the invoice",
-        (e instanceof Error ? e.message : 'Something went wrong') +
-          '\n\nPlease try again, or reach us from Help & support.'
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const submit = async () => {
     setSaving(true);
@@ -190,14 +153,7 @@ function RateBooking({ booking }: { booking: Booking }) {
             <Text variant="caption" color={C.muted} style={{ marginTop: 2 }}>A PDF to keep for your records.</Text>
           </View>
         </Row>
-        <Button
-          title={busy ? 'Preparing…' : 'Download invoice (PDF)'}
-          kind="secondary"
-          full
-          disabled={busy}
-          left={busy ? <ActivityIndicator size="small" color={C.brand} /> : <Icon name="download" size={17} color={C.ink} />}
-          onPress={getInvoice}
-        />
+        <InvoiceButton booking={booking} title="Download invoice (PDF)" full />
       </Card>
     </Screen>
   );

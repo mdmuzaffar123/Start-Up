@@ -1,6 +1,4 @@
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
-import { Platform } from 'react-native';
+import { savePdf } from '@/lib/savePdf';
 
 export type InvoiceData = {
   bookingId: string;
@@ -94,20 +92,4 @@ function html(d: InvoiceData): string {
   </body></html>`;
 }
 
-/**
- * Turns a page into a PDF and opens the share sheet, so it can be saved to Files,
- * Drive, WhatsApp and so on (phones have no silent "downloads" folder).
- * Throws with a message fit to show.
- */
-export async function sharePdf(html: string, title: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    // On web this opens the browser's print dialog → "Save as PDF".
-    await Print.printAsync({ html });
-    return;
-  }
-  const { uri } = await Print.printToFileAsync({ html, base64: false });
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
-  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title, UTI: 'com.adobe.pdf' });
-}
-
-export const downloadInvoice = (d: InvoiceData) => sharePdf(html(d), 'Fixora invoice');
+export const downloadInvoice = (d: InvoiceData) => savePdf(html(d), `Fixora-invoice-${d.bookingId}`);

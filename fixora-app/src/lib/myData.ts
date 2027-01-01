@@ -1,6 +1,6 @@
 import { request } from '@/lib/client';
 import { asUser } from '@/store/auth';
-import { sharePdf } from '@/lib/invoice';
+import { savePdf } from '@/lib/savePdf';
 
 type Value = string | number | boolean | null | Value[] | { [key: string]: Value };
 
@@ -22,12 +22,12 @@ function show(v: Value): string {
 export async function downloadMyData() {
   const data = await asUser((t) => request<Record<string, Value>>(t, 'GET', '/account/data'));
   const parts = Object.entries(data).map(([k, v]) => `<h2>${escape(words(k))}</h2>${show(v)}`).join('');
-  await sharePdf(
+  await savePdf(
     `<html><head><meta charset="utf-8"><style>
       body{font-family:sans-serif;font-size:11px;color:#121614;padding:24px} h1{color:#06584C} h2{margin:22px 0 6px;color:#0B7A6B}
       table{width:100%;border-collapse:collapse} th{text-align:left;width:150px;color:#697670;font-weight:normal;vertical-align:top} td,th{padding:3px 0}
       .item{border-top:1px solid #E4E7E2;padding:6px 0}
     </style></head><body><h1>Your Fixora data</h1>${parts}</body></html>`,
-    'Your Fixora data'
+    'My-Fixora-data'
   );
 }

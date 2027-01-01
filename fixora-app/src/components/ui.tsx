@@ -50,7 +50,7 @@ export function Card({ pad = 16, raised, style, ...rest }: CardProps) {
 
 /* ---------- Button ---------- */
 
-type ButtonProps = PressableProps & {
+export type ButtonProps = PressableProps & {
   title: string;
   kind?: 'primary' | 'accent' | 'secondary' | 'dark';
   disabled?: boolean;
