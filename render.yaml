@@ -1,24 +1,16 @@
-# Creates the Fixora API and its PostgreSQL database on Render.
-# How to use it: fixora-backend/README.md, "Put it online with Render".
-databases:
-  - name: fixora-db
-    # Free databases have no backups and stop working after 30 days. Move to a
-    # paid plan (0.1c-256mb is the smallest) before real customers use it.
-    plan: free
-    region: singapore # nearest to India; can't be changed later
-    postgresMajorVersion: "17" # the version the tests were run on
-    databaseName: fixora
-    user: fixora
-    ipAllowList: [] # only the API below can connect
-
+# Creates the Fixora API on Render. How to use it: README.md, "Put it online".
+# The database is at Neon, because Render's free one is deleted after 30 days.
 services:
   - type: web
-    name: fixora-api
+    # Also its address: https://fixora-home-api.onrender.com. If you change it, change
+    # fixora-app/.env.production and fixora-admin/.env.production too.
+    # (fixora-api.onrender.com belongs to someone else.)
+    name: fixora-home-api
     runtime: python
     # A free server sleeps after 15 minutes without visitors, and the next
     # request then takes about a minute. 0.5c-512mb is the smallest that stays on.
     plan: free
-    region: singapore
+    region: singapore # nearest to India; can't be changed later
     rootDir: fixora-backend
     buildCommand: pip install -r requirements.txt
     # Database migrations run as the server starts. If one fails, Render keeps the old version.
@@ -29,64 +21,20 @@ services:
         value: 3.15.2
       - key: ENV
         value: prod
-      - key: DATABASE_URL
-        fromDatabase:
-          name: fixora-db
-          property: connectionString
       - key: JWT_SECRET # Render makes a random one and keeps it
         generateValue: true
-      # Render asks for these once. Leave any of them empty and add them later in the dashboard.
-      - key: ADMIN_PHONES # who may use /admin, like +919876543210
+      - key: CORS_ORIGINS # any website may ask: logins travel in a header, never in a cookie
+        value: "*"
+      # Render asks for these once. Add others, like RAZORPAY_KEY_ID, in the dashboard under Environment.
+      - key: DATABASE_URL # Neon's connection string
+        sync: false
+      - key: ADMIN_EMAILS # who may use the admin website as the owner
+        sync: false
+      - key: BREVO_API_KEY # sends login codes by email
+        sync: false
+      - key: EMAIL_FROM # the sender confirmed at Brevo
         sync: false
       - key: DEMO_PHONES # numbers that log in with DEMO_CODE instead of an SMS
         sync: false
-      - key: DEMO_CODE
+      - key: DEMO_CODE # 6 digits
         sync: false
-      - key: TWILIO_ACCOUNT_SID
-        sync: false
-      - key: TWILIO_AUTH_TOKEN
-        sync: false
-      - key: TWILIO_VERIFY_SID
-        sync: false
-      - key: WHATSAPP_TOKEN
-        sync: false
-      - key: WHATSAPP_PHONE_ID
-        sync: false
-      - key: BREVO_API_KEY
-        sync: false
-      - key: EMAIL_FROM
-        sync: false
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: RAZORPAY_KEY_ID
-        sync: false
-      - key: RAZORPAY_KEY_SECRET
-        sync: false
-      - key: RAZORPAY_WEBHOOK_SECRET
-        sync: false
-      - key: CORS_ORIGINS # the admin website's address below, like https://fixora-admin.onrender.com
-        sync: false
-
-  # The admin website. Static sites are free and never sleep.
-  - type: web
-    name: fixora-admin
-    runtime: static
-    rootDir: fixora-admin
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    envVars:
-      - key: VITE_API_URL # the API's address above, like https://fixora-api.onrender.com
-        sync: false
-    routes: # every page of the website is the same file
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    headers:
-      - path: /*
-        name: X-Frame-Options
-        value: DENY
-      - path: /*
-        name: X-Robots-Tag
-        value: noindex

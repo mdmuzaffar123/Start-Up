@@ -23,7 +23,7 @@ To see what staff see, log out and log in with `6000000002` (answers customers) 
    `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`
 3. Here, run `npm run dev` and log in with that number.
 
-Numbers in `ADMIN_PHONES` are **owners**: they can open everything. Owners add other people on the **Staff** page.
+Numbers in `ADMIN_PHONES` and addresses in `ADMIN_EMAILS` are **owners**: they can open everything. Owners add other people on the **Staff** page.
 
 ## What the numbers mean
 
@@ -82,15 +82,11 @@ Changes compare with the same number of days just before. For today, that is yes
 
 ## Put it online
 
-[`render.yaml`](../render.yaml) includes this website. Render asks for two addresses:
+The steps for the whole project are in the [main README](../README.md#put-it-online). This website goes on Vercel with
+**Root Directory** `fixora-admin`. [`.env.production`](.env.production) has the backend's address.
 
-- `VITE_API_URL` on **fixora-admin**: the address of the API, like `https://fixora-api.onrender.com`
-- `CORS_ORIGINS` on **fixora-api**: the address of this website, like `https://fixora-admin.onrender.com`
-
-Logging in on the live server needs WhatsApp or SMS to be connected
-([Free accounts](../fixora-backend/README.md#free-accounts)): it never shows codes on the screen.
-
-If you add or change `VITE_API_URL` later, deploy fixora-admin again: it is read when the site is built.
+Log in with an email from the backend's `ADMIN_EMAILS`. Staff log in with their phone, so they need WhatsApp or SMS
+codes to be connected ([Free accounts](../fixora-backend/README.md#free-accounts)).
 
 ## For developers
 

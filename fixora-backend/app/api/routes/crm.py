@@ -76,12 +76,12 @@ def log(who: int | None = None, page: int = Query(1, ge=1), db: Session = Depend
     """Everyone's changes, or one person's."""
     where = [] if who is None else [AdminLog.admin_id == who]
     rows = db.execute(
-        select(AdminLog, func.coalesce(Staff.name, User.name), User.phone).join(User, User.id == AdminLog.admin_id).outerjoin(Staff, Staff.phone == User.phone)
+        select(AdminLog, func.coalesce(Staff.name, User.name), func.coalesce(User.phone, User.login_email)).join(User, User.id == AdminLog.admin_id).outerjoin(Staff, Staff.phone == User.phone)
         .where(*where).order_by(AdminLog.id.desc()).limit(PAGE).offset((page - 1) * PAGE)
     )
     return Page(
         total=db.scalar(select(func.count()).select_from(AdminLog).where(*where)),
-        rows=[LogRow(id=r.id, admin=name or phone or "Admin", action=r.action, link=r.link, created_at=r.created_at) for r, name, phone in rows],
+        rows=[LogRow(id=r.id, admin=name or contact or "Admin", action=r.action, link=r.link, created_at=r.created_at) for r, name, contact in rows],
     )
 
 
@@ -255,7 +255,7 @@ def one_customer(user: User = Depends(get_customer), db: Session = Depends(get_d
 @customer_routes.post("/customers/{user_id}/block", response_model=CustomerDetail)
 def block(user: User = Depends(get_customer), admin: User = Depends(allow("customers")), db: Session = Depends(get_db)):
     """They are logged out, and can't log in again. Bookings they made stay as they are."""
-    if areas_of(db, user.phone) is not None:
+    if areas_of(db, user) is not None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't block an admin")
     if db.get(Partner, user.id):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "They also work with Fixora. Block them on the Workers page.")

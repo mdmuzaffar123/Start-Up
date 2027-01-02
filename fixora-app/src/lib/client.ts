@@ -15,7 +15,7 @@ export async function request<T>(
   body?: object
 ): Promise<T> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
+  const timer = setTimeout(() => ctrl.abort(), 70000); // a free server sleeps when nobody uses it, and takes up to a minute to wake
   try {
     const res = await fetch(API_URL + path, {
       method,

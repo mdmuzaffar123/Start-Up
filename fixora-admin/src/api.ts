@@ -23,6 +23,7 @@ function store<T>(value: T) {
   };
 }
 
+export const NOT_ADMIN = "This login isn't an admin"; // what the backend says
 export const token = store(localStorage.getItem(KEY));
 /** Shown on the login page, for example when the login ran out. */
 export const loginNote = store('');
@@ -58,12 +59,12 @@ export async function request<T>(path: string, { body, as = token.get(), signal 
     });
   } catch (e) {
     if (signal?.aborted) throw e;
-    throw new ApiError("Can't reach the Fixora server. Check that the backend is running, then try again.", 0);
+    throw new ApiError("Can't reach the Fixora server. Check your internet, then try again in a minute.", 0);
   }
   const json = await res.json().catch(() => null);
   if (res.ok) return json;
   const message = typeof json?.detail === 'string' ? json.detail : 'Something went wrong. Check what you typed and try again.';
-  if (as && as === token.get() && (res.status === 401 || message === "This number isn't an admin")) logOut(res.status === 401 ? 'Please log in again.' : message);
+  if (as && as === token.get() && (res.status === 401 || message === NOT_ADMIN)) logOut(res.status === 401 ? 'Please log in again.' : message);
   throw new ApiError(message, res.status);
 }
 

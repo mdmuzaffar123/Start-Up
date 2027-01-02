@@ -2,4 +2,9 @@
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Passwords and local links to online services
 .env
+.env.local
+.neon
+node_modules/

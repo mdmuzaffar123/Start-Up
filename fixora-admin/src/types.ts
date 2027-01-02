@@ -61,7 +61,7 @@ export type WorkerDetail = WorkerRow & {
 
 export type Me = { name: string; phone: string; areas: string[] };
 export type StaffRow = { id: number; name: string; phone: string; areas: string[]; off: boolean; createdAt: string; userId: number | null; changes: number; lastChange: string | null };
-export type Team = { owners: { name: string; phone: string }[]; staff: StaffRow[] };
+export type Team = { owners: { name: string; contact: string }[]; staff: StaffRow[] };
 export type SettingsRules = {
   visitFee: number; gstPercent: number; platformFeePercent: number; plusPercent: number; plusMax: number; plusPrice3m: number; plusPrice12m: number;
   referralReward: number; onlineCashback: number; companyName: string; companyAddress: string; companyGstin: string;

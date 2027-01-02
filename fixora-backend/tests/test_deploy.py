@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine, func, inspect, select, text
 
 from app.core.config import Settings
-from app.core.database import Base, SessionLocal, engine
+from app.core.database import Base, SessionLocal, engine, how_to_connect
 from app.db.migrate import alembic_config, prepare_database
 from app.models.user import User
 
@@ -47,6 +47,13 @@ class SettingsTest(unittest.TestCase):
     def test_database_addresses(self):
         for given in ("postgres://u:p@db/x", "postgresql://u:p@db/x"):
             self.assertEqual(self.make(DATABASE_URL=given).DATABASE_URL, "postgresql+pg8000://u:p@db/x")
+
+    def test_neon_address(self):
+        given = "postgresql://u:p@ep-cool-sun-a1-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+        url, options = how_to_connect(self.make(DATABASE_URL=given).DATABASE_URL)
+        self.assertEqual(url.render_as_string(False), "postgresql+pg8000://u:p@ep-cool-sun-a1.ap-southeast-1.aws.neon.tech/neondb")
+        self.assertTrue(options["connect_args"]["ssl_context"].check_hostname)
+        self.assertNotIn("connect_args", how_to_connect("postgresql+pg8000://u:p@db/x")[1])
 
 
 class MigrationTest(ApiTest):

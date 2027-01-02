@@ -9,7 +9,7 @@ Area = Literal["money", "bookings", "customers", "workers", "app", "support"]  #
 
 class Me(CamelModel):
     name: str
-    phone: str
+    phone: str  # or the email, for an owner who logs in with that
     areas: list[str]  # with "owner" for an owner
 
 
@@ -36,7 +36,7 @@ class StaffOut(CamelModel):
 
 class OwnerOut(CamelModel):
     name: str
-    phone: str
+    contact: str  # phone number or email
 
 
 class TeamOut(CamelModel):

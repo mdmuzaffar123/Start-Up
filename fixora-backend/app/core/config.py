@@ -50,7 +50,9 @@ class Settings(BaseSettings):
 
     GIFT_CARDS: bool = False  # sell gift cards for real money; always on while payments are only pretend or test ones
 
-    ADMIN_PHONES: str = ""  # comma-separated numbers that may use /admin
+    # The owners: who may do everything on the admin website. Comma-separated.
+    ADMIN_PHONES: str = ""
+    ADMIN_EMAILS: str = ""  # codes by email are free, so a live server needs no SMS for the owner
 
     PUBLIC_URL: str = ""  # this server's address, if it can't work it out itself
     RENDER_EXTERNAL_URL: str = ""  # set by Render
@@ -102,6 +104,10 @@ class Settings(BaseSettings):
     @property
     def admin_phones(self) -> set[str]:
         return {p.strip() for p in self.ADMIN_PHONES.split(",") if p.strip()}
+
+    @property
+    def admin_emails(self) -> set[str]:
+        return {e.strip().lower() for e in self.ADMIN_EMAILS.split(",") if e.strip()}
 
 
 settings = Settings()
