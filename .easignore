@@ -1,0 +1,23 @@
+# What the Expo build gets: the app folder and nothing else.
+# Expo reads this file in place of every .gitignore, so private files are listed again here.
+/*
+!/fixora-app
+node_modules/
+.expo/
+dist/
+/fixora-app/android/
+/fixora-app/ios/
+.env
+.env.local
+.env.*.local
+*.db
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+credentials.json
+*.log

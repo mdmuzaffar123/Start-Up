@@ -1,30 +1,8 @@
-import Constants from 'expo-constants';
+import { reach } from './reach';
+import { API_URL } from './server';
 import type { Category, Service, Package } from '@/data/catalog';
 import type { Home } from '@/data/home';
 import type { Rules } from '@/data/rules';
-
-/**
- * Where the FastAPI backend lives.
- * - Set EXPO_PUBLIC_API_URL to override (e.g. your deployed Render URL).
- * - Otherwise we reuse the Expo dev-server host (your laptop's LAN IP) so a
- *   real phone on the same Wi-Fi can reach the backend on port 8000.
- * - Falls back to localhost (works in the web preview / emulator).
- */
-function resolveBaseUrl(): string {
-  const override = process.env.EXPO_PUBLIC_API_URL;
-  if (override) return override.replace(/\/+$/, '');
-
-  const hostUri =
-    (Constants.expoConfig as any)?.hostUri ||
-    (Constants as any).expoGoConfig?.hostUri ||
-    (Constants as any).manifest?.debuggerHost ||
-    '';
-  const host = String(hostUri).split(':')[0];
-  if (host) return `http://${host}:8000`;
-  return 'http://localhost:8000';
-}
-
-export const API_URL = resolveBaseUrl();
 
 export type Catalog = {
   categories: Category[];
@@ -42,10 +20,10 @@ const split = <T,>(rows: (T & { hidden?: boolean })[]) => [rows.filter((r) => !r
 /** Fetch the catalog, the home page and the fees from the backend and reshape to the app's types. */
 export async function fetchCatalog(): Promise<Catalog> {
   const [catsRes, svcsRes, homeRes, rulesRes] = await Promise.all([
-    fetch(`${API_URL}/catalog/categories?hidden=true`),
-    fetch(`${API_URL}/catalog/services?hidden=true`),
-    fetch(`${API_URL}/home`),
-    fetch(`${API_URL}/rules`),
+    reach('/catalog/categories?hidden=true'),
+    reach('/catalog/services?hidden=true'),
+    reach('/home'),
+    reach('/rules'),
   ]);
   if (!catsRes.ok || !svcsRes.ok || !homeRes.ok || !rulesRes.ok) {
     throw new Error(`Catalog request failed (${catsRes.status}/${svcsRes.status}/${homeRes.status}/${rulesRes.status})`);

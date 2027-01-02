@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True, str_strip_whitespace=True)
 
     APP_NAME: str = "Fixora API"
     ENV: Literal["dev", "prod"] = "dev"
@@ -58,6 +58,15 @@ class Settings(BaseSettings):
     RENDER_EXTERNAL_URL: str = ""  # set by Render
 
     CORS_ORIGINS: str = "*"  # comma-separated list, or "*" for all
+
+    @field_validator(
+        "DATABASE_URL", "BREVO_API_KEY", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VERIFY_SID", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID",
+        "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
+    )
+    @classmethod
+    def _no_spaces(cls, key: str) -> str:
+        """Copying a long key often adds a space or line break, and it would then fail only when it is used."""
+        return "".join(key.split())
 
     @field_validator("DATABASE_URL")
     @classmethod

@@ -48,6 +48,11 @@ class SettingsTest(unittest.TestCase):
         for given in ("postgres://u:p@db/x", "postgresql://u:p@db/x"):
             self.assertEqual(self.make(DATABASE_URL=given).DATABASE_URL, "postgresql+pg8000://u:p@db/x")
 
+    def test_spaces_in_pasted_values(self):
+        made = self.make(BREVO_API_KEY=" xkey\r\nsib-1\n", EMAIL_FROM="a@example.com ", DATABASE_URL=f"{POSTGRES}\n")
+        self.assertEqual((made.BREVO_API_KEY, made.EMAIL_FROM), ("xkeysib-1", "a@example.com"))
+        self.assertTrue(made.DATABASE_URL.endswith("db/fixora"))
+
     def test_neon_address(self):
         given = "postgresql://u:p@ep-cool-sun-a1-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
         url, options = how_to_connect(self.make(DATABASE_URL=given).DATABASE_URL)

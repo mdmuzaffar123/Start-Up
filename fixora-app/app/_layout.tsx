@@ -28,6 +28,7 @@ import { countVisit } from '@/lib/visit';
 import * as WebBrowser from 'expo-web-browser';
 import { Arrival } from '@/components/Arrival';
 import { FloatingBars } from '@/components/FloatingBars';
+import { Waking } from '@/components/Waking';
 
 // In the web preview, Google's page opens in a pop-up. This closes it when it comes back here.
 WebBrowser.maybeCompleteAuthSession();
@@ -137,6 +138,7 @@ export default function RootLayout() {
             <Stack.Screen name="checkout" options={{ presentation: 'modal' }} />
           </Stack>
           <FloatingBars />
+          <Waking />
           {arriving && !!address && <Arrival address={`${address.label} · ${address.area}`} onDone={() => setArriving(false)} />}
         </View>
       </SafeAreaProvider>

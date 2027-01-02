@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCan, type Area } from './access';
-import { toast, type ApiError } from './api';
+import { toast, waking, type ApiError } from './api';
 import { num, plural } from './format';
 import type { BookingStatus, PaymentStatus, WorkerStatus } from './types';
 
@@ -82,10 +82,13 @@ export const Failed = ({ error, retry }: { error: ApiError; retry: () => void })
 );
 export const Loading = () => <div className="state" role="status">Loading…</div>;
 
+const WAKING = { text: 'Connecting to the Fixora server… this can take a minute', bad: false };
+
 export function Toast() {
-  const t = toast.use();
+  const said = toast.use();
+  const t = waking.use() ? WAKING : said;
   useEffect(() => {
-    if (!t) return;
+    if (!t || t === WAKING) return;
     const id = setTimeout(() => toast.set(null), t.bad ? 7000 : 3500);
     return () => clearTimeout(id);
   }, [t]);
