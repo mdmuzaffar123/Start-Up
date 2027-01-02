@@ -1,4 +1,4 @@
-import { API_URL } from './api';
+import { reach } from './reach';
 import { ApiError, request } from './client';
 
 export type AuthUser = {
@@ -44,7 +44,7 @@ export type LoginMethods = { email: boolean; google: boolean; apple: boolean };
 
 /** Ways to log in, besides a phone number, that work on this server. */
 export async function loginMethods(): Promise<LoginMethods> {
-  const res = await fetch(`${API_URL}/auth/methods`);
+  const res = await reach('/auth/methods');
   if (!res.ok) throw new Error(`auth/methods failed (${res.status})`);
   return res.json();
 }
@@ -53,20 +53,11 @@ export async function loginMethods(): Promise<LoginMethods> {
  * Look up the user a token belongs to. Returns null if the server rejects the
  * token (expired / user deleted); throws if the server can't be reached.
  */
-export async function fetchMe(token: string, timeoutMs = 20000): Promise<AuthUser | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(`${API_URL}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: ctrl.signal,
-    });
-    if (res.status === 401) return null;
-    if (!res.ok) throw new Error(`auth/me failed (${res.status})`);
-    return (await res.json()) as AuthUser;
-  } finally {
-    clearTimeout(timer);
-  }
+export async function fetchMe(token: string): Promise<AuthUser | null> {
+  const res = await reach('/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`auth/me failed (${res.status})`);
+  return (await res.json()) as AuthUser;
 }
 
 /** "+919876543210" -> "+91 98765 43210" */

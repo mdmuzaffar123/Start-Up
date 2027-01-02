@@ -16,7 +16,11 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android.png",
         "backgroundColor": "#0B7A6B"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -36,6 +40,12 @@
           "locationWhenInUsePermission": "Fixora uses your location to fill in your address, and to show customers where their partner is."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "feddb5cf-ec14-4898-aa4e-b44d32d58d5a"
+      }
+    },
+    "owner": "muzaffar123"
   }
 }

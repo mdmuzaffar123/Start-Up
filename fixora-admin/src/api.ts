@@ -48,10 +48,47 @@ export class ApiError extends Error {
   }
 }
 
+/** True while we wait for a sleeping server. */
+export const waking = store(false);
+let waiting: Promise<boolean> | null = null;
+const isUp = () => fetch(`${API}/health`).then((r) => r.ok, () => false);
+
+/** Resolves to whether the server woke up. Everything that is waiting shares one wait. */
+function wakeUp(): Promise<boolean> {
+  return (waiting ??= (async () => {
+    waking.set(true);
+    try {
+      for (const end = Date.now() + 90_000; Date.now() < end; ) {
+        await new Promise((r) => setTimeout(r, 2500));
+        if (await isUp()) return true;
+      }
+      return false;
+    } finally {
+      waiting = null;
+      waking.set(false);
+    }
+  })());
+}
+
+/**
+ * fetch() from the server. A free one sleeps when nobody uses it, and its host answers with an error page
+ * for up to a minute while it wakes. A browser only says that it failed, so we ask whether anything is there.
+ * That request never got to Fixora, so it is safe to send again. The app does the same in src/lib/reach.ts.
+ */
+async function reach(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(API + path, init);
+  } catch (e) {
+    const asleep = !init.signal?.aborted && !(await isUp()) && (await fetch(`${API}/health`, { mode: 'no-cors' }).then(() => true, () => false));
+    if (!asleep || !(await wakeUp())) throw e;
+    return fetch(API + path, init);
+  }
+}
+
 export async function request<T>(path: string, { body, as = token.get(), signal }: { body?: object | Blob; as?: string | null; signal?: AbortSignal } = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(API + path, {
+    res = await reach(path, {
       method: body ? 'POST' : 'GET',
       headers: { ...(body && { 'Content-Type': body instanceof Blob ? body.type : 'application/json' }), ...(as && { Authorization: `Bearer ${as}` }) },
       body: body instanceof Blob ? body : body && JSON.stringify(body),
