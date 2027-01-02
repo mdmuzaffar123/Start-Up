@@ -41,8 +41,8 @@ export function StaffPage() {
             ) : <div className="state"><p>Only you can log in now. Add someone who answers customers, looks after workers or does the accounts.</p></div>}
           </section>
           <section className="card">
-            <header className="card-head"><div><h2>Owners</h2><p>They can open everything, and only they see Staff, Settings and Activity. To change them, edit ADMIN_PHONES in the backend’s settings.</p></div></header>
-            <ul className="lines">{data.owners.map((o) => <li key={o.phone}><span>{o.name || 'Owner'}<small>{phone(o.phone)}</small></span></li>)}</ul>
+            <header className="card-head"><div><h2>Owners</h2><p>They can open everything, and only they see Staff, Settings and Activity. To change them, edit ADMIN_PHONES and ADMIN_EMAILS in the backend’s settings.</p></div></header>
+            <ul className="lines">{data.owners.map((o) => <li key={o.contact}><span>{o.name || 'Owner'}<small>{phone(o.contact)}</small></span></li>)}</ul>
           </section>
         </div>
       )}

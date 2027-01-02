@@ -182,7 +182,7 @@ offers to send anything else to the support team.
 ## Admin website
 [`fixora-admin`](../fixora-admin/README.md) shows income, bookings, customers and workers, and is where you approve workers,
 answer support requests, record payments, see reports, add staff, and change fees, services, prices, photos, offers and the app's home page.
-Uploaded photos are kept in the database. Set `ADMIN_PHONES` to your number, like `+919876543210`, and restart to use it: those numbers are the owners.
+Uploaded photos are kept in the database. Set `ADMIN_PHONES` to your number, like `+919876543210`, or `ADMIN_EMAILS` to your email, and restart to use it: those are the owners.
 Each change is saved in `admin_log` with who made it and when. The older, simple page at `/admin` still works too.
 
 `python -m app.demo` runs a separate practice server on port 8020 with a year of made-up data, in `demo.db`. It never opens your
@@ -237,38 +237,28 @@ A new column on an existing table needs a `server_default`, or it fails on a dat
 To run the tests on PostgreSQL too, set `TEST_DATABASE_URL` to an **empty, throwaway** database.
 
 ## Put it online with Render
-[`render.yaml`](../render.yaml) describes the server and the PostgreSQL database.
-
-1. Merge the code into `main`.
-2. In the [Render dashboard](https://dashboard.render.com), choose **New → Blueprint** and pick this repository.
-3. Check the plans it lists, then apply. Render makes the `JWT_SECRET` and connects the database itself.
-4. Open `https://<your-service>.onrender.com/health`. It should say `"status": "ok"`.
-5. Point the app at it: set `EXPO_PUBLIC_API_URL=https://<your-service>.onrender.com` in `fixora-app/.env`
-   and restart Expo.
-
-After that, every push to `main` that changes this folder goes live.
+The steps for the whole project are in the [main README](../README.md#put-it-online). [`render.yaml`](../render.yaml) describes this server.
 
 **Nobody can log in on the live server until you connect WhatsApp, SMS, email or Google, or set up demo numbers** (see
 [Free accounts](#free-accounts)). It never shows codes the way development does. Don't set `ENV=dev` there to get around that: anyone could then log in as any number.
 
-| | Free (in `render.yaml` now) | Smallest paid |
-| --- | --- | --- |
-| Server | Sleeps after 15 idle minutes; waking takes about a minute | `0.5c-512mb`, $7/month, always on |
-| Database | Stops after 30 days, deleted 14 days later, no backups | `0.1c-256mb`, $6/month plus storage |
+The server connects to PostgreSQL with TLS when the address asks for it (`?sslmode=require`), as Neon's does.
 
-Change `plan:` in `render.yaml` to switch. Prices are from Render's site in December 2026.
+| | Free | Smallest paid |
+| --- | --- | --- |
+| Server (Render) | Sleeps after 15 idle minutes; waking takes about a minute | `0.5c-512mb`, $7/month, always on |
+| Database (Neon) | 1 GB, no time limit | Pay for what you use |
+
+Change `plan:` in `render.yaml` to switch the server. Prices were checked in December 2026 and January 2027.
 
 ### Approving workers on the live server
-Use the [admin website](#admin-website). It needs WhatsApp or SMS login to be connected, because an admin number can't be a demo number.
-Without them, run the `app.admin` commands from your computer:
+Use the [admin website](#admin-website), logged in with an email from `ADMIN_EMAILS`. Or run the `app.admin` commands from your computer:
 
-1. In the dashboard, open the database's network settings and allow your current IP address only.
-2. Copy its **External Database URL** and use it for one terminal session. Don't save it in a file.
-   ```powershell
-   $env:DATABASE_URL = "<external database URL>"
-   python -m app.admin list
-   ```
-3. Close the terminal and remove your IP address again.
+Use the database's address for one terminal session. Don't save it in a file.
+```powershell
+$env:DATABASE_URL = "<Neon's connection string>"
+python -m app.admin list
+```
 
 ## Not built yet
 Push notifications and sharing location with the app closed (both need a store build instead of Expo Go), paying

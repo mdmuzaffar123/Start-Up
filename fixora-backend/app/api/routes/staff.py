@@ -1,6 +1,6 @@
 """Who else may use the admin website. Only the owner decides."""
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/admin/api/staff", tags=["admin"])
 @me_router.get("", response_model=Me)
 def me(user: User = Depends(get_current_user), areas: set[str] = Depends(my_areas), db: Session = Depends(get_db)):
     name = db.scalar(select(Staff.name).where(Staff.phone == user.phone)) if OWNER not in areas else user.name
-    return Me(name=name or "", phone=user.phone, areas=sorted(areas))
+    return Me(name=name or "", phone=user.phone or user.login_email, areas=sorted(areas))
 
 
 @router.get("", response_model=TeamOut, dependencies=[Depends(allow(OWNER))])
@@ -29,9 +29,11 @@ def team(db: Session = Depends(get_db)):
         select(Staff, User.id, func.coalesce(changes.c.n, 0), changes.c.last).outerjoin(User, User.phone == Staff.phone)
         .outerjoin(changes, changes.c.admin_id == User.id).order_by(Staff.off, Staff.name)
     )
-    names = dict(db.execute(select(User.phone, User.name).where(User.phone.in_(settings.admin_phones))).all())
+    owners = settings.admin_phones | settings.admin_emails
+    people = db.scalars(select(User).where(or_(User.phone.in_(owners), User.login_email.in_(owners))))
+    names = {contact: u.name for u in people for contact in (u.phone, u.login_email)}
     return TeamOut(
-        owners=[OwnerOut(name=names.get(p, ""), phone=p) for p in sorted(settings.admin_phones)],
+        owners=[OwnerOut(name=names.get(c, ""), contact=c) for c in sorted(owners)],
         staff=[
             StaffOut(id=s.id, name=s.name, phone=s.phone, areas=s.areas, off=s.off, created_at=s.created_at, user_id=user_id, changes=n, last_change=last)
             for s, user_id, n, last in rows

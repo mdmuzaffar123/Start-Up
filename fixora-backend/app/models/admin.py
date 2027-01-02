@@ -31,7 +31,7 @@ class AdminLog(Base):
 
 
 class Staff(Base):
-    """Someone the owner lets into the admin website. Owners themselves are in ADMIN_PHONES."""
+    """Someone the owner lets into the admin website. Owners themselves are in ADMIN_PHONES and ADMIN_EMAILS."""
 
     __tablename__ = "staff"
 

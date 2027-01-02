@@ -1,12 +1,16 @@
 import React, { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import MapView, { Marker } from 'react-native-maps';
 import { color as C, radius } from '@/theme/tokens';
 import { Scooter } from '@/components/Scooter';
 import type { Point } from '@/lib/location';
 
-/** False in the browser, which has no native map. */
-export const hasLiveMap = true;
+/**
+ * Android's map needs a Google Maps key, or the screen crashes. Expo Go brings its own. An installed
+ * app shows the drawn map until there is one: README.md, "Real map in the Android app".
+ */
+export const hasLiveMap = Platform.OS === 'ios' || Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 const at = (p: Point) => ({ latitude: p.lat, longitude: p.lng });
 

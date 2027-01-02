@@ -57,10 +57,37 @@ Everything works with no accounts or keys: the OTP screen shows the code for you
 payments use a pretend page. To connect WhatsApp, SMS, email, Google and Razorpay's test mode, see
 [Free accounts](fixora-backend/README.md#free-accounts).
 
-## Put the backend online
+## Put it online
 
-[`render.yaml`](render.yaml) sets up the API and a PostgreSQL database on Render. Follow
-[these steps](fixora-backend/README.md#put-it-online-with-render).
+| Part | Where | Settings |
+| --- | --- | --- |
+| Database | [Neon](https://neon.com), free plan | |
+| Backend | [Render](https://render.com), free plan | [`render.yaml`](render.yaml) |
+| Admin website | [Vercel](https://vercel.com) | [`fixora-admin/vercel.json`](fixora-admin/vercel.json) |
+| Android app | An APK from [Expo's build service](https://docs.expo.dev/build/setup/) | [`fixora-app/eas.json`](fixora-app/eas.json) |
+| iPhone | The app as a website, on Vercel | [`fixora-app/vercel.json`](fixora-app/vercel.json) |
 
-With `ENV=prod` the server won't start unless it has a private `JWT_SECRET` and a PostgreSQL
-`DATABASE_URL`; `render.yaml` provides both.
+Do it in this order, with the code on `main`:
+
+1. **Neon:** make a project in Singapore and copy its connection string.
+2. **Brevo:** make a free account at [brevo.com](https://www.brevo.com), confirm a sender address and create an API key. It sends
+   the login codes. Under **Security → Authorised IPs**, don't block unknown addresses: Render's address changes.
+3. **Render:** choose **New → Blueprint** and pick this repository. It asks for:
+   - `DATABASE_URL`: the string from Neon
+   - `ADMIN_EMAILS`: your email, to log in to the admin website
+   - `BREVO_API_KEY` and `EMAIL_FROM`: from Brevo
+   - `DEMO_PHONES` and `DEMO_CODE`: numbers for showing the app, like `+916000000001,+916000000002`, and a 6-digit code you choose
+
+   Then `https://fixora-home-api.onrender.com/health` should say `"status":"ok"`.
+4. **Vercel:** import this repository twice, with **Root Directory** `fixora-admin` and then `fixora-app`.
+5. **APK:** in `fixora-app`, run `npx eas-cli@latest login`, then `npx eas-cli@latest build -p android --profile apk`.
+   Open the link it gives on an Android phone.
+
+Every push to `main` updates the backend and both websites. The APK has to be built again.
+
+The apps find the backend through `.env.production` in `fixora-app` and `fixora-admin`. If the backend's address
+changes, change both files. They are public, so never put a key in them.
+
+**Before real customers:** the free server sleeps after 15 quiet minutes and takes about a minute to wake. Vercel's free
+plan is only for non-commercial use. Customers need SMS or WhatsApp codes to confirm a phone number before booking
+([Free accounts](fixora-backend/README.md#free-accounts)). An iPhone app needs Apple's paid developer account.

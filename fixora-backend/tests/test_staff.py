@@ -73,6 +73,20 @@ class StaffTest(AdminTest):
             self.bad("/staff", new | {"phone": "+919000000002"}, 400)
             self.assertEqual(self.get("/me").status_code, 403)  # many people know a demo number's code
 
+    def test_owner_by_email(self):
+        email = "owner@example.com"
+        code = self.client.post("/auth/request-otp", json={"email": email}).json()["dev_code"]
+        token = self.client.post("/auth/verify-otp", json={"email": email, "code": code}).json()["access_token"]
+        owner = {"Authorization": f"Bearer {token}"}
+        self.assertEqual(self.admin("GET", "/me", auth=owner).status_code, 403)
+        # Typing the owner's address in a profile proves nothing
+        self.client.patch("/auth/me", json={"name": "Meena", "email": email}, headers=self.person)
+        with mock.patch.object(settings, "ADMIN_EMAILS", " Owner@Example.com "):
+            me = self.admin("GET", "/me", auth=owner).json()
+            self.assertEqual((me["phone"], "owner" in me["areas"]), (email, True))
+            self.assertIn(email, [o["contact"] for o in self.admin("GET", "/staff", auth=owner).json()["owners"]])
+            self.assertEqual(self.get("/me").status_code, 403)
+
     def test_money_is_hidden(self):
         code = self.book().json()["code"]
         self.hire("bookings", "workers", "app")
@@ -99,7 +113,7 @@ class StaffTest(AdminTest):
         self.assertEqual(self.admin("POST", f"/bookings/{code}/cancel", auth=self.person).status_code, 200)
         team = self.ok("GET", "/staff")
         row = next(s for s in team["staff"] if s["id"] == id)
-        self.assertEqual((row["changes"], team["owners"][0]["phone"]), (1, self.boss_phone))
+        self.assertEqual((row["changes"], team["owners"][0]["contact"]), (1, self.boss_phone))
         rows = self.ok("GET", f"/log?who={row['userId']}")["rows"]
         self.assertEqual([(r["admin"], r["action"]) for r in rows], [("Ravi", f"Cancelled {code}")])
 

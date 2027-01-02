@@ -155,8 +155,10 @@ src/
 - **Pricing** is decided by the server (`app/services/pricing.py`). `computeBill()` in `src/store/cart.ts` shows
   the same total, so change both together. The fees, GST and the business details on invoices are set on the admin website;
   `src/data/rules.ts` has the first version, for when there is no connection.
-- **Maps** work in Expo Go without a key. The browser shows a drawn map instead. An Android build for the Play Store
-  needs a Google Maps key.
+- **Maps** work in Expo Go without a key. The browser and the installed Android app show a drawn map instead.
+- **Real map in the Android app:** make a Google Maps key (Google asks for a billing account), add it to the
+  [`react-native-maps` plugin](https://docs.expo.dev/versions/latest/sdk/map-view/) in `app.json`, and change `hasLiveMap` in `src/components/LiveMap.tsx`.
+- **Installing it:** the [main README](../README.md#put-it-online) has the steps for the Android APK and the iPhone website.
 - A partner's position is shared only while their app is open on the dashboard or the job.
 - i18n: core UI is translated; add keys/languages in `src/store/i18n.ts` (missing keys
   fall back to English). The partner app writes its English in place with `p('…')`; add the Hindi to
